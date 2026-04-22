@@ -1,0 +1,27 @@
+services:
+
+  # ── PostgreSQL isolado para o Autoria IA ─────────────────────────────
+  # Porta 5433 para não conflitar com o postgres do Orbitask (5432)
+  postgres:
+    image: postgres:16-alpine
+    container_name: autoria_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: autoria
+      POSTGRES_PASSWORD: autoria123
+      POSTGRES_DB: autoria_ia
+    ports:
+      - "5433:5432"
+    volumes:
+      - autoria_pgdata:/var/lib/postgresql/data
+      # Aplica o schema automaticamente na primeira inicialização
+      - ./src/db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autoria -d autoria_ia"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  autoria_pgdata:
+    name: autoria_pgdata

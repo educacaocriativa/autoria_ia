@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Autoria IA — Capítulos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-0:#05060a;--bg-1:#0a0d14;--bg-2:#10141e;
+    --navy-900:#00296b;--navy-700:#003f88;--navy-500:#00509d;--navy-300:#3a7bc8;
+    --gold-500:#fdc500;--gold-400:#ffd500;
+    --text-0:#f5f6f8;--text-1:#c8ccd6;--text-2:#848a98;--text-3:#4a5060;
+    --border:rgba(255,255,255,.08);--border-strong:rgba(255,255,255,.14);
+    --glass:rgba(255,255,255,.03);--glass-hover:rgba(255,255,255,.06);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg-0);color:var(--text-0);font-family:'Inter',sans-serif;font-size:14px;overflow:hidden;-webkit-font-smoothing:antialiased}
+
+  /* backdrop */
+  .starfield{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+  .stars{position:absolute;inset:-20%;background-image:radial-gradient(1px 1px at 20% 30%,rgba(255,255,255,.5),transparent),radial-gradient(1px 1px at 70% 20%,rgba(255,255,255,.4),transparent),radial-gradient(1px 1px at 85% 55%,rgba(255,255,255,.5),transparent),radial-gradient(1px 1px at 55% 45%,rgba(253,197,0,.3),transparent),radial-gradient(1px 1px at 35% 85%,rgba(255,255,255,.4),transparent);background-size:700px 700px;animation:drift 160s linear infinite}
+  @keyframes drift{to{transform:translate(-400px,-200px)}}
+  .nebula{position:absolute;border-radius:50%;filter:blur(120px);opacity:.15;pointer-events:none}
+  .nebula.n1{top:-200px;left:-200px;width:600px;height:600px;background:radial-gradient(circle,#00509d,transparent 60%)}
+  .nebula.n2{bottom:-300px;right:-200px;width:700px;height:700px;background:radial-gradient(circle,#00296b,transparent 60%)}
+
+  .app{position:relative;z-index:1;display:grid;grid-template-columns:auto 1fr;height:100vh}
+
+  /* sidebar */
+  .sidebar{width:72px;height:100vh;background:rgba(10,13,20,.65);backdrop-filter:blur(20px);border-right:1px solid var(--border);display:flex;flex-direction:column;transition:width .35s cubic-bezier(.4,0,.2,1);overflow:hidden}
+  .sidebar.expanded{width:260px}
+  .sidebar-header{padding:22px 20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border);min-height:72px}
+  .logo-mark{width:36px;height:36px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+  .logo-mark img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 8px rgba(253,197,0,.35))}
+  .logo-text{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:15px;letter-spacing:.02em;white-space:nowrap;opacity:0;transition:opacity .2s}
+  .logo-text span{color:var(--gold-500)}
+  .sidebar.expanded .logo-text{opacity:1}
+  .collapse-btn{margin-left:auto;width:28px;height:28px;border-radius:6px;background:transparent;border:1px solid var(--border);color:var(--text-2);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;transform:rotate(180deg)}
+  .sidebar.expanded .collapse-btn{transform:rotate(0deg)}
+  .collapse-btn:hover{background:var(--glass);color:var(--text-0)}
+  .sidebar-section{padding:12px 8px;border-bottom:1px solid var(--border)}
+  .sidebar-label{padding:4px 12px 8px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text-3);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;opacity:0;transition:opacity .2s}
+  .sidebar.expanded .sidebar-label{opacity:1}
+  .nav-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;color:var(--text-2);cursor:pointer;transition:all .2s;white-space:nowrap;text-decoration:none;border:none;background:transparent;width:100%}
+  .nav-item:hover{background:var(--glass-hover);color:var(--text-0)}
+  .nav-item.active{background:linear-gradient(135deg,rgba(0,80,157,.2),rgba(0,40,107,.1));color:var(--gold-500);border:1px solid rgba(0,80,157,.2)}
+  .nav-item .icon{width:48px;height:24px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-left:-4px}
+  .nav-item .label{font-size:13px;font-weight:500;opacity:0;transition:opacity .2s}
+  .sidebar.expanded .nav-item .label{opacity:1}
+
+  /* main */
+  .main{display:flex;flex-direction:column;overflow:hidden}
+  .topbar{height:60px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:16px;padding:0 24px;background:rgba(10,13,20,.4);backdrop-filter:blur(12px);flex-shrink:0}
+  .crumb{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-2);display:flex;align-items:center;gap:6px}
+  .crumb a{color:var(--text-2);text-decoration:none;transition:color .2s}
+  .crumb a:hover{color:var(--gold-500)}
+  .crumb .sep{color:var(--text-3)}
+  .crumb .current{color:var(--text-0)}
+  .topbar-title{font-family:'Space Grotesk',sans-serif;font-size:15px;font-weight:500}
+  .user-btn{height:34px;padding:0 12px;background:var(--glass);border:1px solid var(--border);border-radius:8px;color:var(--text-1);cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-family:inherit;font-size:12px;font-weight:500;transition:all .2s}
+  .user-btn:hover{background:var(--glass-hover);color:var(--gold-500)}
+
+  /* view toggle */
+  .view-toggle{display:flex;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:8px;overflow:hidden;flex-shrink:0}
+  .vbtn{padding:7px 18px;background:transparent;border:none;color:var(--text-2);font-family:inherit;font-size:12px;font-weight:500;cursor:pointer;transition:all .2s;white-space:nowrap}
+  .vbtn.active{background:linear-gradient(135deg,rgba(0,80,157,.3),rgba(0,40,107,.2));color:var(--navy-300)}
+
+  /* content */
+  .content{flex:1;overflow-y:auto;padding:28px 32px}
+  .content::-webkit-scrollbar{width:4px}
+  .content::-webkit-scrollbar-thumb{background:rgba(255,255,255,.06)}
+
+  /* section header */
+  .section-header{display:flex;align-items:center;gap:16px;margin-bottom:20px}
+  .section-title{font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:600}
+  .section-count{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-3);background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:4px;padding:2px 8px}
+
+  /* ── AUTHOR CARDS ── */
+  .cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+  .assign-card{
+    background:rgba(0,80,157,.08);
+    border:1px solid rgba(0,80,157,.2);
+    border-radius:12px;padding:18px;cursor:pointer;
+    transition:all .25s;display:flex;flex-direction:column;gap:10px;
+    position:relative;overflow:hidden;
+  }
+  .assign-card::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(0,80,157,.06),transparent);pointer-events:none}
+  .assign-card:hover{border-color:rgba(58,123,200,.5);transform:translateY(-2px);box-shadow:0 8px 28px rgba(0,0,0,.35)}
+  .assign-card.overdue{background:rgba(220,38,38,.07);border-color:rgba(220,38,38,.25)}
+  .assign-card.overdue:hover{border-color:rgba(220,38,38,.5)}
+  .assign-card.urgent{background:rgba(245,158,11,.06);border-color:rgba(245,158,11,.2)}
+  .assign-card.urgent:hover{border-color:rgba(245,158,11,.45)}
+  .assign-card.delivered{background:rgba(34,197,94,.06);border-color:rgba(34,197,94,.2)}
+  .assign-card.delivered:hover{border-color:rgba(34,197,94,.45)}
+  .card-project-name{font-size:10px;color:var(--text-3);font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:.08em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card-chapter{font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:600;line-height:1.2;color:var(--text-0)}
+  .card-year{font-size:12px;color:var(--text-2);margin-top:2px}
+  .card-footer{display:flex;justify-content:space-between;align-items:flex-end;margin-top:auto;padding-top:10px;border-top:1px solid rgba(255,255,255,.05)}
+  .due-date-label{font-size:11px;color:var(--text-3)}
+  .due-days{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;margin-top:2px}
+  .due-days.normal{color:#5ba4f5}
+  .due-days.urgent{color:#f59e0b}
+  .due-days.overdue{color:#f87171}
+  .due-days.delivered{color:#4ade80}
+  .status-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;font-size:10px;font-weight:600;letter-spacing:.04em}
+  .status-pill .dot{width:6px;height:6px;border-radius:50%}
+  .pill-pending{background:rgba(0,80,157,.15);color:#5ba4f5}.pill-pending .dot{background:#5ba4f5;box-shadow:0 0 5px #5ba4f5}
+  .pill-in_progress{background:rgba(253,197,0,.12);color:var(--gold-400)}.pill-in_progress .dot{background:var(--gold-400);box-shadow:0 0 5px var(--gold-400)}
+  .pill-delivered{background:rgba(34,197,94,.12);color:#4ade80}.pill-delivered .dot{background:#4ade80;box-shadow:0 0 5px #4ade80}
+  .pill-overdue{background:rgba(220,38,38,.12);color:#f87171}.pill-overdue .dot{background:#f87171;box-shadow:0 0 5px #f87171}
+
+  /* ── ADMIN KANBAN ── */
+  .kanban-wrap{overflow-x:auto;padding-bottom:20px}
+  .kanban-wrap::-webkit-scrollbar{height:6px}
+  .kanban-wrap::-webkit-scrollbar-thumb{background:rgba(255,255,255,.07);border-radius:3px}
+  .kanban-board{display:flex;gap:16px;min-height:calc(100vh - 200px);align-items:flex-start}
+  .kanban-col{width:264px;flex-shrink:0;background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+  .col-header{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.02)}
+  .author-avatar{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,rgba(0,80,157,.3),rgba(0,40,107,.2));border:1px solid rgba(0,80,157,.25);display:flex;align-items:center;justify-content:center;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:13px;color:var(--navy-300);flex-shrink:0}
+  .col-author-name{font-family:'Space Grotesk',sans-serif;font-size:13px;font-weight:600;color:var(--text-0)}
+  .col-author-email{font-size:10px;color:var(--text-3);margin-top:1px}
+  .col-count-badge{margin-left:auto;background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:10px;padding:2px 8px;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-3);flex-shrink:0}
+  .col-cards{padding:12px;display:flex;flex-direction:column;gap:10px}
+  .kanban-card{
+    background:rgba(0,80,157,.08);border:1px solid rgba(0,80,157,.18);
+    border-radius:10px;padding:14px;cursor:pointer;transition:all .2s;
+    position:relative;
+  }
+  .kanban-card:hover{border-color:rgba(58,123,200,.45);transform:translateX(2px);box-shadow:0 4px 16px rgba(0,0,0,.3)}
+  .kanban-card.overdue{background:rgba(220,38,38,.07);border-color:rgba(220,38,38,.22)}
+  .kanban-card.delivered{background:rgba(34,197,94,.07);border-color:rgba(34,197,94,.22)}
+  .kanban-card.urgent{background:rgba(245,158,11,.05);border-color:rgba(245,158,11,.18)}
+  .kcard-chapter{font-family:'Space Grotesk',sans-serif;font-size:14px;font-weight:600;color:var(--text-0);margin-bottom:4px}
+  .kcard-meta{font-size:11px;color:var(--text-3);margin-bottom:8px}
+  .kcard-footer{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+  .kcard-due{font-size:10px;color:var(--text-2)}
+  .kcard-actions{display:flex;gap:5px;align-items:center}
+  .btn-deliver{display:none;padding:3px 10px;background:rgba(34,197,94,.15);border:1px solid rgba(34,197,94,.3);border-radius:5px;color:#4ade80;font-size:10px;font-weight:600;cursor:pointer;transition:all .2s;font-family:inherit}
+  .btn-deliver:hover{background:rgba(34,197,94,.25)}
+  .btn-reopen{display:none;padding:3px 10px;background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:5px;color:var(--text-2);font-size:10px;cursor:pointer;transition:all .2s;font-family:inherit}
+  .btn-reopen:hover{background:rgba(255,255,255,.1)}
+  .kanban-card:hover .btn-deliver{display:block}
+  .kanban-card.delivered:hover .btn-deliver{display:none}
+  .kanban-card.delivered:hover .btn-reopen{display:block}
+
+  /* empty */
+  .empty-state{display:flex;flex-direction:column;align-items:center;gap:14px;padding:60px 24px;color:var(--text-3);text-align:center}
+  .empty-icon{width:56px;height:56px;border-radius:14px;background:rgba(255,255,255,.02);border:1px solid var(--border);display:flex;align-items:center;justify-content:center}
+  .empty-title{font-family:'Space Grotesk',sans-serif;font-size:15px;font-weight:500;color:var(--text-2)}
+  .empty-sub{font-size:12px;max-width:300px;line-height:1.6}
+
+  /* loading */
+  .loading-state{display:flex;align-items:center;justify-content:center;gap:10px;padding:60px;color:var(--text-3);font-size:13px}
+  .spin{width:18px;height:18px;border:2px solid rgba(255,255,255,.08);border-top-color:var(--navy-300);border-radius:50%;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* toast */
+  #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:rgba(16,20,30,.98);border:1px solid var(--border-strong);border-radius:8px;padding:10px 20px;font-size:12px;color:var(--text-1);z-index:9999;transition:transform .3s;pointer-events:none;white-space:nowrap}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+
+  /* auth overlay */
+  #authOverlay{position:fixed;inset:0;z-index:2000;background:rgba(5,6,10,.92);backdrop-filter:blur(24px);display:flex;align-items:center;justify-content:center}
+  #authOverlay.hidden{display:none}
+  .auth-box{width:100%;max-width:400px;background:var(--bg-2);border:1px solid var(--border-strong);border-radius:16px;overflow:hidden;box-shadow:0 40px 80px rgba(0,0,0,.7)}
+  .auth-header{padding:32px 32px 24px;text-align:center}
+  .auth-logo{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px;margin-bottom:4px}
+  .auth-logo span{color:var(--gold-500)}
+  .auth-sub{font-size:12px;color:var(--text-2)}
+  .auth-tabs{display:flex;border-bottom:1px solid var(--border);margin:0 32px}
+  .auth-tab{flex:1;padding:10px;text-align:center;font-size:13px;font-weight:500;cursor:pointer;color:var(--text-2);border-bottom:2px solid transparent;transition:all .2s}
+  .auth-tab.active{color:var(--gold-500);border-bottom-color:var(--gold-500)}
+  .auth-form{padding:28px 32px 32px;display:flex;flex-direction:column;gap:14px}
+  .auth-form.hidden{display:none}
+  .auth-field{display:flex;flex-direction:column;gap:6px}
+  .auth-field label{font-size:11px;color:var(--text-2);font-weight:500;text-transform:uppercase;letter-spacing:.06em}
+  .auth-field input{background:rgba(255,255,255,.05);border:1px solid var(--border-strong);border-radius:8px;padding:10px 14px;color:var(--text-0);font-family:inherit;font-size:13px;outline:none;transition:border-color .2s}
+  .auth-field input:focus{border-color:var(--navy-300)}
+  .auth-btn{margin-top:4px;padding:12px;background:linear-gradient(135deg,var(--navy-500),var(--navy-700));border:1px solid var(--navy-300);border-radius:8px;color:var(--text-0);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s}
+  .auth-btn:hover{background:linear-gradient(135deg,var(--navy-700),var(--navy-900))}
+  .auth-btn:disabled{opacity:.5;cursor:not-allowed}
+  .auth-error{font-size:12px;color:#ff8a8a;text-align:center;min-height:16px}
+</style>
+</head>
+<body>
+
+<div class="starfield">
+  <div class="nebula n1"></div>
+  <div class="nebula n2"></div>
+  <div class="stars"></div>
+</div>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-mark"><img src="assets/logo-ec.png" alt="Logo EC"></div>
+      <div class="logo-text">Autoria<span>·</span>IA</div>
+      <button class="collapse-btn" onclick="document.getElementById('sidebar').classList.toggle('expanded')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">Navegação</div>
+      <a class="nav-item" href="app.html"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg></span><span class="label">Dashboard</span></a>
+      <a class="nav-item" href="projetos.html"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span><span class="label">Projetos</span></a>
+      <a class="nav-item" href="autores-admin.html"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0-3-3.85"/></svg></span><span class="label">Autores</span></a>
+      <a class="nav-item active" href="autoria-home.html"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></span><span class="label">Autoria</span></a>
+      <a class="nav-item" href="biblioteca.html"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="label">Biblioteca</span></a>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb"><a href="app.html">Estação</a><span class="sep">/</span><span class="current">Autoria</span></div>
+      <div class="topbar-title" id="topbarTitle">Capítulos</div>
+      <div class="view-toggle" id="viewToggle" style="display:none">
+        <button class="vbtn active" id="btnAuthor" onclick="switchView('author')">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:5px;vertical-align:middle"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Meus Capítulos
+        </button>
+        <button class="vbtn" id="btnAdmin" onclick="switchView('admin')">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:5px;vertical-align:middle"><rect x="3" y="3" width="5" height="18"/><rect x="10" y="3" width="5" height="18"/><rect x="17" y="3" width="4" height="18"/></svg>Gestão de Autores
+        </button>
+      </div>
+      <button class="user-btn" id="userBtn" onclick="doLogout()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg><span id="userLabel">–</span></button>
+    </header>
+
+    <!-- Impersonation banner -->
+    <div id="impBanner" style="display:none;align-items:center;gap:12px;padding:9px 24px;background:rgba(253,197,0,.08);border-bottom:1px solid rgba(253,197,0,.25);font-size:12px;flex-shrink:0">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fdc500" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+      <span style="color:var(--text-1)">Você está acessando como <strong id="impName" style="color:var(--gold-400)"></strong></span>
+      <button onclick="returnToAdmin()" style="margin-left:auto;height:26px;padding:0 12px;background:rgba(253,197,0,.15);border:1px solid rgba(253,197,0,.35);border-radius:6px;color:var(--gold-400);font-family:inherit;font-size:11px;font-weight:600;cursor:pointer;transition:all .2s" onmouseover="this.style.background='rgba(253,197,0,.25)'" onmouseout="this.style.background='rgba(253,197,0,.15)'">
+        ← Voltar para admin
+      </button>
+    </div>
+
+    <div class="content" id="contentArea">
+      <div class="loading-state"><div class="spin"></div>Carregando capítulos…</div>
+    </div>
+  </main>
+</div>
+
+<!-- AUTH OVERLAY -->
+<div id="authOverlay">
+  <div class="auth-box">
+    <div class="auth-header">
+      <div class="auth-logo">Autoria<span>·</span>IA</div>
+      <div class="auth-sub">Acesse sua conta para continuar</div>
+    </div>
+    <div class="auth-tabs">
+      <div class="auth-tab active" onclick="switchTab('login')">Entrar</div>
+      <div class="auth-tab" onclick="switchTab('register')">Cadastrar</div>
+    </div>
+    <form class="auth-form" id="loginForm" onsubmit="doLogin(event)">
+      <div class="auth-field"><label>E-mail</label><input type="email" id="loginEmail" required autocomplete="username"></div>
+      <div class="auth-field"><label>Senha</label><input type="password" id="loginPwd" required autocomplete="current-password"></div>
+      <div class="auth-error" id="loginErr"></div>
+      <button class="auth-btn" type="submit">Entrar</button>
+    </form>
+    <form class="auth-form hidden" id="registerForm" onsubmit="doRegister(event)">
+      <div class="auth-field"><label>Nome</label><input type="text" id="regName" required></div>
+      <div class="auth-field"><label>E-mail</label><input type="email" id="regEmail" required autocomplete="username"></div>
+      <div class="auth-field"><label>Senha</label><input type="password" id="regPwd" required autocomplete="new-password"></div>
+      <div class="auth-error" id="regErr"></div>
+      <button class="auth-btn" type="submit">Cadastrar</button>
+    </form>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const API_BASE = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+  ? `http://${window.location.hostname}:3002` : '';
+
+let _token = localStorage.getItem('autoria_token');
+let _mine = [];
+let _managed = [];
+let _currentView = 'author';
+
+// ── Auth helpers ──
+function showAuth() { document.getElementById('authOverlay').classList.remove('hidden'); }
+function hideAuth() { document.getElementById('authOverlay').classList.add('hidden'); }
+function switchTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach((t,i) => t.classList.toggle('active', (i===0&&tab==='login')||(i===1&&tab==='register')));
+  document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
+  document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
+}
+async function tryRefresh() {
+  try {
+    const r = await fetch(API_BASE + '/api/auth/refresh', { method:'POST', credentials:'include' });
+    if (!r.ok) return false;
+    const d = await r.json();
+    _token = d.accessToken; localStorage.setItem('autoria_token', _token);
+    return true;
+  } catch { return false; }
+}
+async function doLogin(e) {
+  e.preventDefault(); const btn = e.target.querySelector('button'); btn.disabled = true;
+  document.getElementById('loginErr').textContent = '';
+  try {
+    const r = await fetch(API_BASE+'/api/auth/login',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:document.getElementById('loginEmail').value,password:document.getElementById('loginPwd').value})});
+    const d = await r.json(); if (!r.ok) throw new Error(d.error||'Erro');
+    _token = d.accessToken; localStorage.setItem('autoria_token',_token); hideAuth(); loadData();
+  } catch(err){document.getElementById('loginErr').textContent=err.message;}
+  finally{btn.disabled=false;}
+}
+async function doRegister(e) {
+  e.preventDefault(); const btn = e.target.querySelector('button'); btn.disabled = true;
+  document.getElementById('regErr').textContent = '';
+  try {
+    const r = await fetch(API_BASE+'/api/auth/register',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:document.getElementById('regName').value,email:document.getElementById('regEmail').value,password:document.getElementById('regPwd').value})});
+    const d = await r.json(); if (!r.ok) throw new Error(d.error||'Erro');
+    _token = d.accessToken; localStorage.setItem('autoria_token',_token); hideAuth(); loadData();
+  } catch(err){document.getElementById('regErr').textContent=err.message;}
+  finally{btn.disabled=false;}
+}
+async function doLogout() {
+  await fetch(API_BASE+'/api/auth/logout',{method:'POST',credentials:'include'}).catch(()=>{});
+  localStorage.removeItem('autoria_token'); _token = null; showAuth();
+}
+async function apiReq(method, path, body) {
+  const headers = { 'Authorization': 'Bearer ' + _token };
+  if (body) headers['Content-Type'] = 'application/json';
+  let res = await fetch(API_BASE + path, { method, headers, credentials:'include', body: body ? JSON.stringify(body) : undefined });
+  if (res.status === 401) {
+    const ok = await tryRefresh(); if (!ok) { showAuth(); throw new Error('Sessão expirada'); }
+    headers['Authorization'] = 'Bearer ' + _token;
+    res = await fetch(API_BASE + path, { method, headers, credentials:'include', body: body ? JSON.stringify(body) : undefined });
+  }
+  if (!res.ok) { const d = await res.json().catch(()=>({})); throw new Error(d.error || res.status); }
+  return res.json();
+}
+
+// ── Toast ──
+let _toastTimer;
+function toast(msg, dur=3500) {
+  const el = document.getElementById('toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(_toastTimer); _toastTimer = setTimeout(()=>el.classList.remove('show'), dur);
+}
+
+// ── Helpers ──
+function escHtml(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function dueDateInfo(dueDateStr, status) {
+  if (status === 'delivered') return { cls: 'delivered', label: 'Entregue', pillCls: 'pill-delivered', cardCls: 'delivered' };
+  if (!dueDateStr) return { cls: 'normal', label: 'Sem prazo', pillCls: 'pill-pending', cardCls: '' };
+  const now = new Date(); now.setHours(0,0,0,0);
+  const due = new Date(String(dueDateStr).substring(0,10) + 'T00:00:00');
+  const diffDays = Math.ceil((due - now) / 86400000);
+  const formatted = due.toLocaleDateString('pt-BR', { day:'2-digit', month:'short' });
+  if (diffDays < 0) return { cls:'overdue', label:`${formatted} · ${Math.abs(diffDays)}d atraso`, pillCls:'pill-overdue', cardCls:'overdue' };
+  if (diffDays === 0) return { cls:'urgent', label:'Hoje', pillCls:'pill-in_progress', cardCls:'urgent' };
+  if (diffDays <= 3)  return { cls:'urgent', label:`${formatted} · ${diffDays}d`, pillCls:'pill-in_progress', cardCls:'urgent' };
+  return { cls:'normal', label:`${formatted} · ${diffDays}d`, pillCls:'pill-pending', cardCls:'' };
+}
+
+const STATUS_LABEL = { pending:'Pendente', in_progress:'Em andamento', delivered:'Entregue' };
+const STATUS_PILL  = { pending:'pill-pending', in_progress:'pill-in_progress', delivered:'pill-delivered' };
+
+function pillHtml(status, overrideLabel) {
+  const cls = STATUS_PILL[status] || 'pill-pending';
+  const label = overrideLabel || STATUS_LABEL[status] || status;
+  return `<span class="status-pill ${cls}"><span class="dot"></span>${label}</span>`;
+}
+
+// ── Open project ──
+function openProject(id) {
+  location.href = 'autoria.html?project=' + id;
+}
+
+// ── Open assignment ──
+function openAssignment(id, documentId) {
+  if (documentId) {
+    location.href = `autoria.html?assignment=${id}&id=${documentId}`;
+  } else {
+    location.href = `autoria.html?assignment=${id}`;
+  }
+}
+
+// ── View switch ──
+function switchView(view) {
+  _currentView = view;
+  document.getElementById('btnAuthor').classList.toggle('active', view === 'author');
+  document.getElementById('btnAdmin').classList.toggle('active', view === 'admin');
+  document.getElementById('topbarTitle').textContent = view === 'author' ? 'Meus Capítulos' : 'Gestão de Autores';
+  renderView();
+}
+
+// ── Render author cards ──
+function renderAuthorView() {
+  if (!_mine.length) {
+    return `<div class="empty-state">
+      <div class="empty-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:.4"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></div>
+      <div class="empty-title">Nenhum capítulo atribuído</div>
+      <div class="empty-sub">O coordenador do projeto atribuirá capítulos a você.</div>
+    </div>`;
+  }
+  const cards = _mine.map(a => {
+    const dd = dueDateInfo(a.due_date, a.status);
+    const eff = a.status === 'delivered' ? 'delivered' : dd.cardCls;
+    const disciplines = a.disciplines ? JSON.parse(typeof a.disciplines === 'string' ? a.disciplines : JSON.stringify(a.disciplines)) : [];
+    const discStr = Array.isArray(disciplines) ? disciplines.join(', ') : '';
+    return `<div class="assign-card ${eff}" onclick="openAssignment('${a.id}','${a.document_id||''}')">
+      <div class="card-project-name">${escHtml(a.project_name)}${discStr ? ' · ' + escHtml(discStr) : ''}</div>
+      <div class="card-chapter">${escHtml(a.chapter)}</div>
+      <div class="card-year">${escHtml(a.school_year || '—')}</div>
+      <div class="card-footer">
+        <div>
+          <div class="due-date-label">Prazo de entrega</div>
+          <div class="due-days ${dd.cls}">${dd.label}</div>
+        </div>
+        ${pillHtml(a.status)}
+      </div>
+    </div>`;
+  }).join('');
+  return `<div class="section-header">
+    <div class="section-title">Meus Capítulos</div>
+    <div class="section-count">${_mine.length}</div>
+  </div>
+  <div class="cards-grid">${cards}</div>`;
+}
+
+// ── Render admin kanban ──
+function renderAdminView() {
+  // My projects section (admin can write directly)
+  let projectsHtml = '';
+  if (_adminProjects.length) {
+    const projCards = _adminProjects.map(p => {
+      const discs = (p.disciplines||[]).join(', ');
+      return `<div class="assign-card" style="cursor:pointer;position:relative;" onclick="openProject('${p.id}')">
+        <div class="card-project-name">${escHtml(p.name)}${discs ? ' · ' + escHtml(discs) : ''}</div>
+        <div class="card-chapter" style="font-size:14px;color:var(--text-2);">Escrita livre</div>
+        <div class="card-footer" style="margin-top:auto;">
+          <span style="font-size:11px;color:var(--text-3);">${(p.school_years||[]).join(', ') || '—'}</span>
+          <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:10px;font-size:11px;font-weight:600;background:rgba(0,80,157,.2);border:1px solid rgba(0,80,157,.4);color:var(--navy-300);">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            Escrever
+          </span>
+        </div>
+      </div>`;
+    }).join('');
+    projectsHtml = `<div class="section-header" style="margin-bottom:12px">
+      <div class="section-title">Meus Projetos</div>
+      <div class="section-count">${_adminProjects.length}</div>
+    </div>
+    <div class="cards-grid" style="margin-bottom:32px;">${projCards}</div>`;
+  }
+
+  if (!_managed.length) {
+    return projectsHtml + `<div class="empty-state" style="${_adminProjects.length ? 'margin-top:8px' : ''}">
+      <div class="empty-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:.4"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg></div>
+      <div class="empty-title">Nenhuma atribuição nos seus projetos</div>
+      <div class="empty-sub">Adicione autores aos projetos e atribua capítulos na área Projetos.</div>
+    </div>`;
+  }
+
+  // Group by author
+  const byAuthor = new Map();
+  for (const a of _managed) {
+    if (!byAuthor.has(a.user_id)) {
+      byAuthor.set(a.user_id, { name: a.author_name, email: a.author_email, cards: [] });
+    }
+    byAuthor.get(a.user_id).cards.push(a);
+  }
+
+  const cols = [...byAuthor.values()].sort((a,b) => a.name.localeCompare(b.name)).map(author => {
+    const initials = author.name.split(' ').slice(0,2).map(w=>w[0].toUpperCase()).join('');
+    const cards = author.cards.map(a => {
+      const dd = dueDateInfo(a.due_date, a.status);
+      const eff = a.status === 'delivered' ? 'delivered' : dd.cardCls;
+      return `<div class="kanban-card ${eff}" onclick="openAssignment('${a.id}','${a.document_id||''}')">
+        <div class="kcard-chapter">${escHtml(a.chapter)}</div>
+        <div class="kcard-meta">${escHtml(a.project_name)} · ${escHtml(a.school_year||'—')}</div>
+        <div class="kcard-footer">
+          <div class="kcard-due">${dd.label}</div>
+          <div class="kcard-actions">
+            ${pillHtml(a.status)}
+            <button class="btn-deliver" onclick="event.stopPropagation();changeStatus('${a.id}','delivered')">Entregue ✓</button>
+            <button class="btn-reopen"  onclick="event.stopPropagation();changeStatus('${a.id}','in_progress')">Reabrir</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+    return `<div class="kanban-col">
+      <div class="col-header">
+        <div class="author-avatar">${initials}</div>
+        <div style="min-width:0">
+          <div class="col-author-name">${escHtml(author.name)}</div>
+          <div class="col-author-email">${escHtml(author.email)}</div>
+        </div>
+        <div class="col-count-badge">${author.cards.length}</div>
+      </div>
+      <div class="col-cards">${cards}</div>
+    </div>`;
+  }).join('');
+
+  const total = _managed.length;
+  const delivered = _managed.filter(a => a.status === 'delivered').length;
+  const overdue = _managed.filter(a => {
+    if (a.status === 'delivered' || !a.due_date) return false;
+    return new Date(a.due_date) < new Date();
+  }).length;
+
+  return projectsHtml + `<div class="section-header" style="margin-bottom:16px">
+    <div class="section-title">Gestão de Autores</div>
+    <div class="section-count">${byAuthor.size} autores</div>
+    <div style="margin-left:8px;font-size:11px;color:var(--text-3);font-family:'JetBrains Mono',monospace">
+      ${delivered}/${total} entregues${overdue ? ` · <span style="color:#f87171">${overdue} atrasados</span>` : ''}
+    </div>
+  </div>
+  <div class="kanban-wrap"><div class="kanban-board">${cols}</div></div>`;
+}
+
+function renderView() {
+  const area = document.getElementById('contentArea');
+  area.innerHTML = _currentView === 'author' ? renderAuthorView() : renderAdminView();
+}
+
+// ── Change assignment status (admin action) ──
+async function changeStatus(id, newStatus) {
+  try {
+    await apiReq('PATCH', '/api/assignments/' + id, { status: newStatus });
+    // Update local state
+    const update = a => a.id === id ? { ...a, status: newStatus } : a;
+    _mine    = _mine.map(update);
+    _managed = _managed.map(update);
+    renderView();
+  } catch(err) {
+    toast('Erro ao atualizar: ' + err.message);
+  }
+}
+
+let _adminProjects = [];
+
+// ── Load data ──
+async function loadData() {
+  document.getElementById('contentArea').innerHTML =
+    '<div class="loading-state"><div class="spin"></div>Carregando capítulos…</div>';
+  try {
+    [_mine, _managed, _adminProjects] = await Promise.all([
+      apiReq('GET', '/api/assignments/mine').catch(() => []),
+      apiReq('GET', '/api/assignments/managed').catch(() => []),
+      apiReq('GET', '/api/projects').catch(() => []),
+    ]);
+  } catch(err) {
+    toast('Erro ao carregar: ' + err.message);
+    _mine = []; _managed = []; _adminProjects = [];
+  }
+
+  const hasMine    = _mine.length > 0;
+  const hasManaged = _managed.length > 0 || _adminProjects.length > 0;
+
+  const toggle = document.getElementById('viewToggle');
+  if (hasMine && hasManaged) {
+    toggle.style.display = 'flex';
+    _currentView = _adminProjects.length ? 'admin' : 'author';
+    document.getElementById('btnAuthor').classList.toggle('active', _currentView === 'author');
+    document.getElementById('btnAdmin').classList.toggle('active', _currentView === 'admin');
+    document.getElementById('topbarTitle').textContent = _currentView === 'admin' ? 'Gestão de Projetos' : 'Meus Capítulos';
+  } else {
+    toggle.style.display = 'none';
+    _currentView = hasManaged ? 'admin' : 'author';
+    document.getElementById('topbarTitle').textContent =
+      _currentView === 'admin' ? 'Gestão de Projetos' : 'Meus Capítulos';
+  }
+
+  renderView();
+}
+
+// ── Impersonation ──
+function checkImpersonation() {
+  const adminToken = localStorage.getItem('autoria_admin_token');
+  const impName    = localStorage.getItem('autoria_impersonating_name');
+  if (adminToken && impName) {
+    const banner = document.getElementById('impBanner');
+    document.getElementById('impName').textContent = impName;
+    banner.style.display = 'flex';
+  }
+}
+
+function returnToAdmin() {
+  const adminToken = localStorage.getItem('autoria_admin_token');
+  if (!adminToken) { location.href = 'autores-admin.html'; return; }
+  localStorage.setItem('autoria_token', adminToken);
+  localStorage.removeItem('autoria_admin_token');
+  localStorage.removeItem('autoria_impersonating_name');
+  localStorage.removeItem('autoria_admin_name');
+  localStorage.removeItem('autoria_doc_id'); // limpa doc do autor
+  location.href = 'autores-admin.html';
+}
+
+// ── Boot ──
+(async function boot() {
+  checkImpersonation();
+  if (!_token) {
+    const refreshed = await tryRefresh();
+    if (!refreshed) { showAuth(); return; }
+  }
+  try {
+    try {
+      const payload = JSON.parse(atob(_token.split('.')[1]));
+      document.getElementById('userLabel').textContent = (payload.email||'').split('@')[0];
+    } catch {}
+    hideAuth();
+    await loadData();
+  } catch {
+    showAuth();
+  }
+})();
+</script>
+</body>
+</html>

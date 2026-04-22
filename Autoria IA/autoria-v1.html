@@ -1,0 +1,1898 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Autoria IA — Editor de Autoria</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&family=Merriweather:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-0: #05060a;
+    --bg-1: #0a0d14;
+    --bg-2: #10141e;
+    --navy-900: #00296b;
+    --navy-700: #003f88;
+    --navy-500: #00509d;
+    --navy-300: #3a7bc8;
+    --gold-500: #fdc500;
+    --gold-400: #ffd500;
+    --text-0: #f5f6f8;
+    --text-1: #c8ccd6;
+    --text-2: #848a98;
+    --text-3: #4a5060;
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.14);
+    --glass: rgba(255, 255, 255, 0.03);
+    --glass-hover: rgba(255, 255, 255, 0.06);
+    --navy-glass: rgba(0, 80, 157, 0.12);
+    --gold-glass: rgba(253, 197, 0, 0.10);
+
+    /* Page physical: 20.5cm x 27.5cm. Ratio ~0.745 */
+    /* 1cm = 20px at display scale */
+    --cm: 20px;
+    --page-w: calc(20.5 * var(--cm));
+    --page-h: calc(27.5 * var(--cm));
+    --mg-top: calc(3 * var(--cm));
+    --mg-bottom: calc(3 * var(--cm));
+    --mg-side: calc(2 * var(--cm));
+    --box-mg: calc(0.3 * var(--cm));
+    --indent: calc(1.5 * var(--cm));
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg-0);
+    color: var(--text-0);
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* starfield */
+  .starfield { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+  .stars { position: absolute; inset: -20%;
+    background-image:
+      radial-gradient(1px 1px at 20% 30%, rgba(255,255,255,0.5), transparent),
+      radial-gradient(1px 1px at 70% 20%, rgba(255,255,255,0.4), transparent),
+      radial-gradient(1px 1px at 85% 55%, rgba(255,255,255,0.5), transparent),
+      radial-gradient(1px 1px at 55% 45%, rgba(253,197,0,0.3), transparent),
+      radial-gradient(1px 1px at 35% 85%, rgba(255,255,255,0.4), transparent);
+    background-size: 700px 700px;
+    animation: drift 160s linear infinite;
+  }
+  @keyframes drift { to { transform: translate(-400px, -200px); } }
+  .nebula { position: absolute; border-radius: 50%; filter: blur(120px); opacity: 0.2; pointer-events: none; }
+  .nebula.n1 { top: -200px; left: -200px; width: 600px; height: 600px; background: radial-gradient(circle, #00509d, transparent 60%); }
+  .nebula.n2 { bottom: -300px; right: -200px; width: 700px; height: 700px; background: radial-gradient(circle, #00296b, transparent 60%); }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    height: 100vh;
+  }
+
+  /* ============ SIDEBAR ============ */
+  .sidebar {
+    width: 72px;
+    height: 100vh;
+    background: rgba(10, 13, 20, 0.65);
+    backdrop-filter: blur(20px);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow: hidden;
+  }
+  .sidebar.expanded { width: 260px; }
+  .sidebar-header {
+    padding: 22px 20px;
+    display: flex; align-items: center; gap: 12px;
+    border-bottom: 1px solid var(--border);
+    min-height: 72px;
+  }
+  .logo-mark {
+    width: 36px; height: 36px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .logo-mark img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 8px rgba(253,197,0,0.35)); }
+  .logo-text {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 600; font-size: 15px; letter-spacing: 0.02em;
+    white-space: nowrap; opacity: 0; transition: opacity 0.2s;
+  }
+  .logo-text span { color: var(--gold-500); }
+  .sidebar.expanded .logo-text { opacity: 1; }
+  .collapse-btn {
+    margin-left: auto; width: 28px; height: 28px; border-radius: 6px;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text-2); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s; transform: rotate(180deg);
+  }
+  .collapse-btn:hover { color: var(--gold-500); border-color: var(--border-strong); }
+  .sidebar.expanded .collapse-btn { transform: rotate(0deg); }
+
+  .sidebar-section { padding: 20px 12px 8px; }
+  .sidebar-label {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--text-3); padding: 0 10px 8px;
+    opacity: 0; transition: opacity 0.2s;
+  }
+  .sidebar.expanded .sidebar-label { opacity: 1; }
+
+  .nav-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px; margin: 2px 0; border-radius: 8px;
+    color: var(--text-1); cursor: pointer; font-size: 13.5px; font-weight: 500;
+    transition: all 0.18s; position: relative; white-space: nowrap;
+    text-decoration: none;
+  }
+  .nav-item:hover { background: var(--glass-hover); color: var(--text-0); }
+  .nav-item.active {
+    background: linear-gradient(90deg, rgba(0, 80, 157, 0.25), rgba(0, 80, 157, 0.05));
+    color: var(--gold-500);
+  }
+  .nav-item.active::before {
+    content: ''; position: absolute; left: 0; top: 20%; bottom: 20%;
+    width: 2px; background: var(--gold-500); border-radius: 0 2px 2px 0;
+    box-shadow: 0 0 8px var(--gold-500);
+  }
+  .nav-item .icon { width: 18px; height: 18px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .nav-item .label { flex: 1; opacity: 0; transition: opacity 0.2s; }
+  .sidebar.expanded .nav-item .label { opacity: 1; }
+
+  /* ============ MAIN ============ */
+  .main { display: flex; flex-direction: column; overflow: hidden; height: 100vh; }
+
+  .topbar {
+    padding: 12px 24px;
+    background: rgba(5, 6, 10, 0.7);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 16px;
+    min-height: 64px; z-index: 10;
+  }
+  .crumb {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    color: var(--text-3); letter-spacing: 0.08em; text-transform: uppercase;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .crumb a { color: var(--text-3); text-decoration: none; transition: color 0.2s; }
+  .crumb a:hover { color: var(--gold-500); }
+  .crumb .sep { opacity: 0.5; }
+  .crumb .current { color: var(--gold-500); }
+
+  .doc-title {
+    margin-left: 8px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 15px; font-weight: 500;
+    padding: 4px 10px; border-radius: 6px;
+    cursor: text;
+  }
+  .doc-title:hover { background: var(--glass-hover); }
+
+  .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .tool-btn {
+    height: 34px; padding: 0 12px;
+    background: var(--glass); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text-1); cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: inherit; font-size: 12px; font-weight: 500;
+    transition: all 0.2s;
+  }
+  .tool-btn:hover { background: var(--glass-hover); color: var(--gold-500); border-color: var(--border-strong); }
+  .tool-btn.primary {
+    background: linear-gradient(135deg, var(--navy-500), var(--navy-700));
+    border-color: var(--navy-300); color: var(--text-0);
+    box-shadow: 0 4px 14px rgba(0, 80, 157, 0.3);
+  }
+  .tool-btn.primary:hover {
+    background: linear-gradient(135deg, var(--navy-700), var(--navy-900));
+    color: var(--text-0);
+  }
+  .tool-btn .kbd {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    color: var(--text-3); border: 1px solid var(--border);
+    padding: 1px 5px; border-radius: 3px; margin-left: 4px;
+  }
+
+  .status-chip {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    padding: 4px 10px; border-radius: 4px;
+    background: rgba(126, 224, 161, 0.08); color: #7ee0a1;
+    border: 1px solid rgba(126, 224, 161, 0.2);
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .status-chip::before {
+    content: ''; width: 6px; height: 6px; border-radius: 50%;
+    background: currentColor; box-shadow: 0 0 6px currentColor;
+  }
+
+  /* ============ EDITOR GRID (3 columns) ============ */
+  .editor-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 280px 1fr 280px;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  .panel {
+    background: rgba(10, 13, 20, 0.55);
+    backdrop-filter: blur(20px);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .panel.right { border-right: none; border-left: 1px solid var(--border); }
+
+  .panel-header {
+    padding: 18px 20px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .panel-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 13px; font-weight: 500;
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 4px;
+  }
+  .panel-title .tm {
+    font-family: 'JetBrains Mono', monospace; font-size: 9px;
+    color: var(--text-3); font-weight: 400; letter-spacing: 0.1em;
+    margin-left: auto;
+  }
+  .panel-sub { font-size: 11px; color: var(--text-2); line-height: 1.4; }
+
+  .panel-body { flex: 1; overflow-y: auto; padding: 14px; }
+  .panel-body::-webkit-scrollbar { width: 4px; }
+  .panel-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 2px; }
+
+  /* ============ BLOCK LIBRARY ============ */
+  .block-item {
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    cursor: grab;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .block-item:hover {
+    background: var(--glass-hover);
+    border-color: rgba(253, 197, 0, 0.25);
+    transform: translateX(2px);
+  }
+  .block-item:active { cursor: grabbing; }
+  .block-item.dragging { opacity: 0.5; }
+
+  .block-head {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 6px;
+  }
+  .block-icon {
+    width: 32px; height: 32px; border-radius: 7px;
+    background: linear-gradient(135deg, rgba(0, 80, 157, 0.25), rgba(0, 80, 157, 0.08));
+    border: 1px solid rgba(0, 80, 157, 0.2);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--gold-500); flex-shrink: 0;
+  }
+  .block-name {
+    font-size: 12.5px; font-weight: 500; color: var(--text-0);
+    letter-spacing: -0.01em;
+  }
+  .block-meta {
+    font-family: 'JetBrains Mono', monospace; font-size: 9.5px;
+    color: var(--text-3); letter-spacing: 0.04em; line-height: 1.4;
+  }
+  .block-preview {
+    margin-top: 8px; padding: 6px 8px;
+    background: rgba(0,0,0,0.25); border-radius: 5px;
+    font-family: 'Merriweather', serif;
+    color: var(--text-2); font-size: 10px;
+    border: 1px dashed var(--border);
+  }
+
+  /* ============ CANVAS (center) ============ */
+  .canvas-wrap {
+    flex: 1;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32px 20px 80px;
+    position: relative;
+    background:
+      radial-gradient(circle at 50% 0%, rgba(0, 80, 157, 0.08), transparent 50%),
+      transparent;
+  }
+  .canvas-wrap::-webkit-scrollbar { width: 8px; height: 8px; }
+  .canvas-wrap::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 4px; }
+
+  .canvas-toolbar {
+    position: sticky; top: 0;
+    background: rgba(5,6,10,0.85);
+    backdrop-filter: blur(10px);
+    padding: 8px 14px; border-radius: 10px;
+    border: 1px solid var(--border);
+    display: flex; align-items: center; gap: 14px;
+    margin-bottom: 24px; z-index: 5;
+    font-size: 11px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .zoom-ctrl { display: flex; align-items: center; gap: 6px; }
+  .zoom-btn {
+    width: 22px; height: 22px; border-radius: 4px;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text-2); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .zoom-btn:hover { color: var(--gold-500); border-color: var(--border-strong); }
+  .zoom-value { color: var(--gold-500); min-width: 44px; text-align: center; font-weight: 500; }
+  .ruler-toggle { color: var(--text-2); cursor: pointer; display: inline-flex; gap: 5px; align-items: center; }
+  .ruler-toggle:hover { color: var(--gold-500); }
+  .page-info { color: var(--text-3); letter-spacing: 0.08em; }
+  .page-info span { color: var(--text-1); }
+
+  .spreads { display: flex; flex-direction: column; gap: 32px; }
+  .spread-wrap { position: relative; }
+  .spread-label {
+    position: absolute; left: 50%; top: -22px;
+    transform: translateX(-50%);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; letter-spacing: 0.12em;
+    color: var(--text-3); text-transform: uppercase;
+  }
+  .spread {
+    display: flex;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.05);
+    position: relative;
+    transform-origin: top center;
+    transition: transform 0.2s;
+  }
+  .page {
+    width: var(--page-w);
+    height: var(--page-h);
+    background: #ffffff;
+    position: relative;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .page.right-page { border-left: 1px solid rgba(0,0,0,0.08); }
+  /* subtle page fold shadow */
+  .page.left-page::after {
+    content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: 14px;
+    background: linear-gradient(to left, rgba(0,0,0,0.08), transparent);
+    pointer-events: none;
+  }
+  .page.right-page::before {
+    content: ''; position: absolute; top: 0; left: 0; bottom: 0; width: 14px;
+    background: linear-gradient(to right, rgba(0,0,0,0.08), transparent);
+    pointer-events: none;
+  }
+
+  .page-margins {
+    position: absolute;
+    top: var(--mg-top);
+    bottom: var(--mg-bottom);
+    left: var(--mg-side);
+    right: var(--mg-side);
+    border: 1px dashed rgba(217, 73, 168, 0.35);
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .page.hide-margins .page-margins { opacity: 0; }
+
+  .page-number {
+    position: absolute;
+    bottom: calc(var(--mg-bottom) / 2 - 8px);
+    font-family: 'Merriweather', serif;
+    font-size: 10px;
+    color: #666;
+  }
+  .page.left-page .page-number { left: var(--mg-side); }
+  .page.right-page .page-number { right: var(--mg-side); }
+
+  /* Template badge on page corner */
+  .page-template-tag {
+    position: absolute; top: 8px; right: 8px;
+    font-family: 'JetBrains Mono', monospace; font-size: 8px;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    padding: 2px 6px; border-radius: 3px;
+    background: rgba(0, 80, 157, 0.1); color: #00509d;
+    border: 1px solid rgba(0, 80, 157, 0.2);
+  }
+  .page.left-page .page-template-tag { left: 8px; right: auto; }
+
+  /* Content area (flow) */
+  .page-content {
+    position: absolute;
+    top: var(--mg-top);
+    bottom: var(--mg-bottom);
+    left: var(--mg-side);
+    right: var(--mg-side);
+    display: flex;
+    flex-direction: column;
+    gap: var(--box-mg);
+  }
+
+  /* Drop zones */
+  .drop-zone {
+    border: 2px dashed transparent;
+    border-radius: 4px;
+    min-height: 8px;
+    transition: all 0.18s;
+    position: relative;
+  }
+  .drop-zone.active {
+    border-color: rgba(0, 80, 157, 0.5);
+    background: rgba(0, 80, 157, 0.04);
+    min-height: 40px;
+  }
+  .drop-zone.drop-target {
+    border-color: var(--gold-500);
+    background: rgba(253, 197, 0, 0.08);
+    box-shadow: 0 0 0 2px rgba(253, 197, 0, 0.15);
+    min-height: 50px;
+  }
+
+  /* Placed blocks */
+  .placed-block {
+    position: relative;
+    padding: 4px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .placed-block:hover {
+    border-color: rgba(0, 80, 157, 0.35);
+    background: rgba(0, 80, 157, 0.03);
+  }
+  .placed-block.selected {
+    border-color: #00509d;
+    background: rgba(0, 80, 157, 0.05);
+    box-shadow: 0 0 0 2px rgba(253, 197, 0, 0.25);
+  }
+
+  .pb-actions {
+    position: absolute;
+    top: -28px; right: 0;
+    display: none;
+    gap: 2px;
+    background: rgba(10,13,20,0.95);
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    padding: 3px;
+    z-index: 10;
+  }
+  .placed-block.selected .pb-actions { display: flex; }
+  .pb-act-btn {
+    width: 22px; height: 22px; border-radius: 4px;
+    background: transparent; border: none; color: var(--text-1);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+  .pb-act-btn:hover { background: var(--glass-hover); color: var(--gold-500); }
+  .pb-act-btn.del:hover { color: #ff6b6b; background: rgba(255,107,107,0.1); }
+
+  /* Typographic content on page (Merriweather - editorial feel) */
+  .pb-titulo-principal {
+    font-family: 'Merriweather', serif;
+    font-weight: 700;
+    font-size: 18px;
+    line-height: 1.2;
+    color: #003f88;
+    padding: 2px 0;
+  }
+  .pb-subtitulo {
+    font-family: 'Merriweather', serif;
+    font-weight: 700;
+    font-size: 14px;
+    line-height: 1.25;
+    color: #00509d;
+    padding: 2px 0;
+  }
+  .pb-texto-principal {
+    font-family: 'Merriweather', serif;
+    font-size: 11px;
+    line-height: 1.55;
+    color: #222;
+    text-align: justify;
+    text-indent: var(--indent);
+    padding: 2px 0;
+  }
+  .pb-oh-duvida {
+    background: linear-gradient(135deg, #fff8d6, #fff);
+    border-left: 3px solid #fdc500;
+    border-radius: 4px;
+    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: 1fr 80px;
+    gap: 10px;
+    align-items: start;
+  }
+  .pb-oh-duvida .oh-head {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 11px;
+    color: #003f88;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .pb-oh-duvida .oh-head::before {
+    content: '?';
+    width: 16px; height: 16px; border-radius: 50%;
+    background: #fdc500; color: #003f88;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 10px;
+  }
+  .pb-oh-duvida .oh-text {
+    font-family: 'Merriweather', serif;
+    font-size: 10px; line-height: 1.45; color: #333;
+  }
+  .pb-oh-duvida .oh-text + .oh-caption {
+    font-family: 'Inter', sans-serif;
+    font-size: 8.5px;
+    color: #666;
+    font-style: italic;
+    margin-top: 4px;
+  }
+  .pb-oh-duvida .oh-img {
+    width: 80px; height: 80px;
+    background: repeating-linear-gradient(45deg, #e8ecf2, #e8ecf2 4px, #dde2ea 4px, #dde2ea 8px);
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'JetBrains Mono', monospace; font-size: 7px;
+    color: #667; text-align: center;
+    overflow: hidden;
+  }
+  .pb-oh-duvida .oh-img img { width: 100%; height: 100%; object-fit: cover; }
+
+  .pb-imagem {
+    display: grid;
+    gap: 4px;
+  }
+  .pb-imagem .im-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 600; font-size: 10px;
+    color: #003f88;
+  }
+  .pb-imagem .im-img {
+    width: 100%;
+    min-height: 120px;
+    background: repeating-linear-gradient(45deg, #e8ecf2, #e8ecf2 6px, #dde2ea 6px, #dde2ea 12px);
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'JetBrains Mono', monospace; font-size: 9px;
+    color: #667;
+    overflow: hidden;
+  }
+  .pb-imagem .im-img img { width: 100%; height: 100%; object-fit: cover; }
+  .pb-imagem .im-caption {
+    font-family: 'Inter', sans-serif;
+    font-size: 8.5px;
+    color: #555;
+    font-style: italic;
+    text-align: center;
+  }
+
+  .placeholder-text { color: #aaa; font-style: italic; }
+
+  /* Add page button */
+  .add-page {
+    margin-top: 8px;
+    width: calc(var(--page-w) * 2);
+    padding: 16px;
+    background: rgba(253, 197, 0, 0.04);
+    border: 1px dashed rgba(253, 197, 0, 0.3);
+    border-radius: 10px;
+    color: var(--gold-500);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 13px; font-weight: 500;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    transition: all 0.2s;
+  }
+  .add-page:hover {
+    background: rgba(253, 197, 0, 0.08);
+    border-color: rgba(253, 197, 0, 0.5);
+  }
+  .add-page .tm {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    color: var(--text-3); letter-spacing: 0.08em;
+  }
+
+  /* ============ RIGHT PANEL: Templates ============ */
+  .tpl-grid {
+    display: grid; gap: 12px;
+  }
+  .tpl-card {
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    cursor: grab;
+    transition: all 0.2s;
+  }
+  .tpl-card:hover {
+    background: var(--glass-hover);
+    border-color: rgba(253, 197, 0, 0.25);
+  }
+  .tpl-card:active { cursor: grabbing; }
+  .tpl-card.dragging { opacity: 0.5; }
+  .tpl-preview {
+    width: 100%; aspect-ratio: 20.5 / 27.5;
+    background: #fff; border-radius: 4px;
+    margin-bottom: 8px; position: relative;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+  .tpl-name {
+    font-size: 12px; font-weight: 500;
+    color: var(--text-0); margin-bottom: 2px;
+  }
+  .tpl-desc {
+    font-family: 'JetBrains Mono', monospace; font-size: 9px;
+    color: var(--text-3); letter-spacing: 0.05em;
+  }
+
+  /* ============ PAGE NAVIGATOR (bottom of right panel) ============ */
+  .pg-nav {
+    border-top: 1px solid var(--border);
+    padding: 14px;
+    max-height: 280px;
+    overflow-y: auto;
+  }
+  .pg-nav::-webkit-scrollbar { width: 4px; }
+  .pg-nav::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); }
+  .pg-nav-title {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--text-3); margin-bottom: 10px;
+  }
+  .pg-nav-list { display: flex; flex-direction: column; gap: 8px; }
+  .pg-nav-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px; border-radius: 6px;
+    cursor: pointer; transition: background 0.15s;
+  }
+  .pg-nav-item:hover { background: var(--glass-hover); }
+  .pg-nav-item.active { background: rgba(0, 80, 157, 0.15); }
+  .pg-nav-thumb {
+    display: flex; gap: 1px;
+    background: rgba(0,0,0,0.3); padding: 2px;
+    border-radius: 3px;
+  }
+  .pg-nav-thumb .mini {
+    width: 18px; height: 24px;
+    background: #fff; border-radius: 1px;
+  }
+  .pg-nav-info {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: var(--text-1);
+  }
+  .pg-nav-info .n { color: var(--gold-500); }
+
+  /* ============ MODAL ============ */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(5, 6, 10, 0.8);
+    backdrop-filter: blur(6px);
+    z-index: 100;
+    display: none;
+    align-items: center; justify-content: center;
+    padding: 40px;
+  }
+  .modal-overlay.open { display: flex; animation: fadeIn 0.2s ease-out; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .modal {
+    width: 100%;
+    max-width: 680px;
+    max-height: 90vh;
+    background: linear-gradient(160deg, rgba(16, 20, 30, 0.98), rgba(10, 13, 20, 0.98));
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.7);
+    animation: slideUp 0.3s ease-out;
+  }
+  @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  .modal-header {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 14px;
+  }
+  .modal-icon {
+    width: 36px; height: 36px; border-radius: 8px;
+    background: linear-gradient(135deg, rgba(0, 80, 157, 0.3), rgba(0, 40, 107, 0.2));
+    border: 1px solid rgba(0, 80, 157, 0.3);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--gold-500);
+  }
+  .modal-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 16px; font-weight: 500;
+  }
+  .modal-subtitle {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: var(--text-3); letter-spacing: 0.1em; text-transform: uppercase;
+    margin-top: 2px;
+  }
+  .modal-close {
+    margin-left: auto;
+    width: 32px; height: 32px; border-radius: 6px;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text-2); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .modal-close:hover { color: #ff6b6b; border-color: rgba(255, 107, 107, 0.3); }
+
+  .modal-body {
+    padding: 24px;
+    overflow-y: auto;
+    flex: 1;
+  }
+  .modal-body::-webkit-scrollbar { width: 4px; }
+  .modal-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); }
+
+  .field { margin-bottom: 18px; }
+  .field label {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; font-weight: 500; color: var(--text-1);
+    margin-bottom: 6px;
+  }
+  .field-hint {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    color: var(--text-3); letter-spacing: 0.05em;
+  }
+  .field-hint .count { color: var(--gold-500); }
+  .field-hint .count.over { color: #ff6b6b; }
+  .field input, .field textarea {
+    width: 100%;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: var(--text-0);
+    font-family: inherit;
+    font-size: 13px;
+    transition: all 0.2s;
+    resize: vertical;
+  }
+  .field input:focus, .field textarea:focus {
+    outline: none;
+    border-color: var(--navy-500);
+    background: var(--glass-hover);
+    box-shadow: 0 0 0 3px rgba(0, 80, 157, 0.15);
+  }
+  .field textarea { min-height: 100px; font-family: 'Merriweather', serif; line-height: 1.5; }
+
+  .file-drop {
+    border: 1.5px dashed var(--border-strong);
+    border-radius: 10px;
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--glass);
+  }
+  .file-drop:hover {
+    border-color: var(--gold-500);
+    background: var(--glass-hover);
+  }
+  .file-drop .icon {
+    margin-bottom: 8px; color: var(--text-2);
+  }
+  .file-drop .text {
+    font-size: 12px; color: var(--text-1); margin-bottom: 4px;
+  }
+  .file-drop .sub {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    color: var(--text-3);
+  }
+  .file-drop.has-file {
+    border-color: rgba(253, 197, 0, 0.4);
+    border-style: solid;
+  }
+  .file-preview {
+    width: 100%; max-height: 160px; object-fit: cover;
+    border-radius: 6px; margin-bottom: 8px;
+  }
+
+  .modal-footer {
+    padding: 16px 24px;
+    border-top: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 12px;
+  }
+  .modal-footer-tip {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    color: var(--text-3); letter-spacing: 0.05em;
+  }
+  .modal-actions { display: flex; gap: 8px; }
+  .btn {
+    height: 36px; padding: 0 16px;
+    border-radius: 8px; cursor: pointer;
+    font-family: inherit; font-size: 13px; font-weight: 500;
+    transition: all 0.2s;
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--border);
+    background: var(--glass); color: var(--text-1);
+  }
+  .btn:hover { background: var(--glass-hover); color: var(--text-0); }
+  .btn.primary {
+    background: linear-gradient(135deg, var(--navy-500), var(--navy-700));
+    border-color: var(--navy-300); color: var(--text-0);
+    box-shadow: 0 4px 14px rgba(0, 80, 157, 0.3);
+  }
+  .btn.primary:hover {
+    background: linear-gradient(135deg, var(--navy-700), var(--navy-900));
+  }
+  .btn.primary:disabled {
+    opacity: 0.5; cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  /* ==== TEMPLATE STYLES (applied to pages) ==== */
+  .page.tpl-capa {
+    background: linear-gradient(160deg, #003f88 0%, #00296b 70%, #001a44 100%);
+    color: #fff;
+  }
+  .page.tpl-capa .page-margins { border-color: rgba(253, 197, 0, 0.4); }
+  .page.tpl-capa::before {
+    content: ''; position: absolute;
+    top: 40px; left: 40px; right: 40px; height: 3px;
+    background: #fdc500;
+  }
+  .page.tpl-capa::after {
+    content: ''; position: absolute;
+    bottom: 40px; left: 40px; right: 40px; height: 3px;
+    background: #fdc500;
+  }
+  .page.tpl-capa .page-template-tag {
+    background: rgba(253, 197, 0, 0.15); color: #fdc500;
+    border-color: rgba(253, 197, 0, 0.3);
+  }
+
+  .page.tpl-miolo {
+    background: #fafafa;
+  }
+  .page.tpl-miolo::before {
+    content: ''; position: absolute;
+    top: 20px; left: var(--mg-side); right: var(--mg-side); height: 2px;
+    background: linear-gradient(90deg, #00509d, #fdc500);
+  }
+
+  .page.tpl-atividades {
+    background: #fffef5;
+  }
+  .page.tpl-atividades::before {
+    content: 'ATIVIDADES';
+    position: absolute; top: 20px; left: var(--mg-side);
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700; font-size: 10px;
+    color: #fdc500; letter-spacing: 0.3em;
+  }
+  .page.tpl-atividades::after {
+    content: ''; position: absolute;
+    top: 40px; left: var(--mg-side); right: var(--mg-side); height: 1px;
+    background: repeating-linear-gradient(90deg, #fdc500 0, #fdc500 6px, transparent 6px, transparent 10px);
+  }
+
+  .page.tpl-anotacoes {
+    background: #fff;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent,
+      transparent calc(var(--cm) * 0.7),
+      rgba(0, 80, 157, 0.12) calc(var(--cm) * 0.7),
+      rgba(0, 80, 157, 0.12) calc(var(--cm) * 0.7 + 1px)
+    );
+    background-position: 0 var(--mg-top);
+    background-size: 100% calc(100% - var(--mg-top) - var(--mg-bottom));
+    background-repeat: no-repeat;
+  }
+  .page.tpl-anotacoes::before {
+    content: 'ANOTAÇÕES';
+    position: absolute; top: 24px; left: 50%; transform: translateX(-50%);
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 300; font-size: 11px;
+    color: #00509d; letter-spacing: 0.4em;
+  }
+
+  /* Toast */
+  #toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(10,13,20,0.95); backdrop-filter: blur(20px);
+    border: 1px solid rgba(253,197,0,0.25);
+    color: #f5f6f8; padding: 12px 20px; border-radius: 10px;
+    font-size: 13px; z-index: 1000; opacity: 0;
+    transition: all 0.3s; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    max-width: 480px; text-align: center; pointer-events: none;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Drag ghost */
+  .drag-ghost {
+    position: fixed; pointer-events: none;
+    background: rgba(10,13,20,0.95);
+    border: 1px solid var(--gold-500);
+    border-radius: 6px; padding: 6px 10px;
+    font-size: 11px; color: var(--gold-500);
+    font-family: 'JetBrains Mono', monospace;
+    z-index: 9999;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+  }
+
+  @media (max-width: 1280px) {
+    .editor-grid { grid-template-columns: 240px 1fr 240px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="starfield">
+  <div class="nebula n1"></div>
+  <div class="nebula n2"></div>
+  <div class="stars"></div>
+</div>
+
+<div class="app">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-mark">
+        <img src="assets/logo-ec.png" alt="Logo EC">
+      </div>
+      <div class="logo-text">Autoria<span>·</span>IA</div>
+      <button class="collapse-btn" onclick="document.getElementById('sidebar').classList.toggle('expanded')" title="Expandir menu">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Navegação</div>
+      <a class="nav-item" href="app.html">
+        <span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg></span>
+        <span class="label">Dashboard</span>
+      </a>
+      <a class="nav-item" href="#">
+        <span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span>
+        <span class="label">Projetos</span>
+      </a>
+      <a class="nav-item active" href="autoria.html">
+        <span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></span>
+        <span class="label">Autoria</span>
+      </a>
+      <a class="nav-item" href="#">
+        <span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+        <span class="label">Biblioteca</span>
+      </a>
+      <a class="nav-item" href="#">
+        <span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+        <span class="label">Calendário</span>
+      </a>
+      <a class="nav-item" href="#">
+        <span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+        <span class="label">Comunicações</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <main class="main">
+
+    <!-- TOPBAR -->
+    <header class="topbar">
+      <div class="crumb">
+        <a href="app.html">Estação</a>
+        <span class="sep">/</span>
+        <a href="#">Física Orbital</a>
+        <span class="sep">/</span>
+        <span class="current">Autoria</span>
+      </div>
+      <div class="doc-title" contenteditable="true" spellcheck="false">Lição 9 · Leis de Kepler</div>
+      <span class="status-chip">Salvo · Sincronizado</span>
+
+      <div class="topbar-actions">
+        <button class="tool-btn" onclick="toggleMargins()" title="Mostrar/ocultar margens">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="1"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+          Margens
+        </button>
+        <button class="tool-btn" title="Desfazer">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+        </button>
+        <button class="tool-btn" title="Refazer">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.13-9.36L23 10"/></svg>
+        </button>
+        <button class="tool-btn primary">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+          Publicar
+        </button>
+      </div>
+    </header>
+
+    <!-- EDITOR GRID -->
+    <div class="editor-grid">
+
+      <!-- LEFT PANEL: Block library -->
+      <aside class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+            Blocos
+            <span class="tm">// ARRASTAR</span>
+          </div>
+          <div class="panel-sub">Arraste um bloco para uma das páginas centrais.</div>
+        </div>
+        <div class="panel-body">
+          <div class="block-item" draggable="true" data-block="titulo-principal">
+            <div class="block-head">
+              <div class="block-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+              </div>
+              <div>
+                <div class="block-name">Título Principal</div>
+                <div class="block-meta">18pt · máx. 6 palavras</div>
+              </div>
+            </div>
+            <div class="block-preview">Título do capítulo</div>
+          </div>
+
+          <div class="block-item" draggable="true" data-block="subtitulo">
+            <div class="block-head">
+              <div class="block-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 4h12M8 8h8M4 12h16M6 16h12M8 20h8"/></svg>
+              </div>
+              <div>
+                <div class="block-name">Subtítulo</div>
+                <div class="block-meta">14pt · máx. 8 palavras</div>
+              </div>
+            </div>
+            <div class="block-preview">Subtítulo da seção atual</div>
+          </div>
+
+          <div class="block-item" draggable="true" data-block="texto-principal">
+            <div class="block-head">
+              <div class="block-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>
+              </div>
+              <div>
+                <div class="block-name">Texto Principal</div>
+                <div class="block-meta">11pt · recuo 1,5 cm · quebra auto.</div>
+              </div>
+            </div>
+            <div class="block-preview">Lorem ipsum dolor sit amet…</div>
+          </div>
+
+          <div class="block-item" draggable="true" data-block="imagem">
+            <div class="block-head">
+              <div class="block-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              </div>
+              <div>
+                <div class="block-name">Imagem</div>
+                <div class="block-meta">título 5p · legenda 20p</div>
+              </div>
+            </div>
+            <div class="block-preview">[imagem com legenda]</div>
+          </div>
+
+          <div class="block-item" draggable="true" data-block="oh-duvida">
+            <div class="block-head">
+              <div class="block-icon" style="background: linear-gradient(135deg, rgba(253,197,0,0.3), rgba(253,197,0,0.1)); border-color: rgba(253,197,0,0.3); color: #fdc500;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              </div>
+              <div>
+                <div class="block-name">Boxe ÓH Dúvida</div>
+                <div class="block-meta">texto 60p + imagem c/ legenda</div>
+              </div>
+            </div>
+            <div class="block-preview">? Nota explicativa com imagem</div>
+          </div>
+
+          <div style="margin-top: 20px; padding: 12px; background: rgba(0, 80, 157, 0.08); border: 1px dashed rgba(0, 80, 157, 0.2); border-radius: 8px;">
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: #3a7bc8; margin-bottom: 6px;">📡 Dica</div>
+            <div style="font-size: 11px; color: var(--text-1); line-height: 1.5;">
+              Textos principais se quebram automaticamente em novas páginas quando excedem o espaço. Imagens podem ficar ao lado do texto.
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- CENTER: CANVAS -->
+      <div class="canvas-wrap" id="canvasWrap">
+        <div class="canvas-toolbar">
+          <div class="zoom-ctrl">
+            <button class="zoom-btn" onclick="setZoom(-0.1)"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+            <span class="zoom-value" id="zoomValue">60%</span>
+            <button class="zoom-btn" onclick="setZoom(0.1)"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="5" y1="12" x2="19" y2="12"/><line x1="12" y1="5" x2="12" y2="19"/></svg></button>
+          </div>
+          <div style="width: 1px; height: 18px; background: var(--border);"></div>
+          <div class="page-info">PÁGINAS <span id="pageCount">01</span> · FORMATO <span>20,5 × 27,5 cm</span></div>
+          <div style="margin-left: auto;" class="ruler-toggle">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21.3 15.3l-3.6-3.6L15 14.4l-1.8-1.8 2.7-2.7L14.1 8.1l-2.7 2.7L9.6 9l2.7-2.7L10.5 4.5 3 12l9 9 9-5.7z"/></svg>
+            Grades ON
+          </div>
+        </div>
+
+        <div class="spreads" id="spreads"></div>
+
+        <button class="add-page" onclick="addSpread()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Adicionar novas páginas <span class="tm">// + 2 PÁGINAS</span>
+        </button>
+      </div>
+
+      <!-- RIGHT PANEL: Templates + Page navigator -->
+      <aside class="panel right">
+        <div class="panel-header">
+          <div class="panel-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+            Modelos
+            <span class="tm">// TEMPLATES</span>
+          </div>
+          <div class="panel-sub">Arraste um modelo sobre uma página para aplicá-lo.</div>
+        </div>
+        <div class="panel-body">
+          <div class="tpl-grid">
+
+            <div class="tpl-card" draggable="true" data-template="capa">
+              <div class="tpl-preview" style="background: linear-gradient(160deg, #003f88 0%, #00296b 100%); position: relative;">
+                <div style="position:absolute; top:8px; left:8px; right:8px; height:2px; background:#fdc500;"></div>
+                <div style="position:absolute; bottom:8px; left:8px; right:8px; height:2px; background:#fdc500;"></div>
+                <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); color:#fff; font-family:'Space Grotesk'; font-size:9px; font-weight:600; text-align:center; line-height:1.2;">CAPA<br><span style="color:#fdc500; font-size:7px;">★ MISSÃO</span></div>
+              </div>
+              <div class="tpl-name">Capa</div>
+              <div class="tpl-desc">A-ABERTURA</div>
+            </div>
+
+            <div class="tpl-card" draggable="true" data-template="miolo">
+              <div class="tpl-preview" style="background: #fafafa; position: relative;">
+                <div style="position:absolute; top:10px; left:8px; right:8px; height:1.5px; background: linear-gradient(90deg, #00509d, #fdc500);"></div>
+                <div style="position:absolute; top:20px; left:10px; right:10px; height:4px; background: #ddd;"></div>
+                <div style="position:absolute; top:28px; left:10px; right:10px; height:1.5px; background: #ccc;"></div>
+                <div style="position:absolute; top:33px; left:10px; right:10px; height:1.5px; background: #ccc;"></div>
+                <div style="position:absolute; top:38px; left:10px; right:10px; height:1.5px; background: #ccc;"></div>
+              </div>
+              <div class="tpl-name">Miolo</div>
+              <div class="tpl-desc">B-PÁG. INTERNA</div>
+            </div>
+
+            <div class="tpl-card" draggable="true" data-template="atividades">
+              <div class="tpl-preview" style="background: #fffef5; position: relative;">
+                <div style="position:absolute; top:8px; left:8px; font-family:'Space Grotesk'; font-size:6px; font-weight:700; color:#fdc500; letter-spacing:0.2em;">ATIVIDADES</div>
+                <div style="position:absolute; top:16px; left:8px; right:8px; height:1px; background: repeating-linear-gradient(90deg, #fdc500 0, #fdc500 3px, transparent 3px, transparent 5px);"></div>
+                <div style="position:absolute; top:24px; left:10px; width:8px; height:8px; border-radius:50%; border: 1.5px solid #00509d;"></div>
+                <div style="position:absolute; top:26px; left:22px; right:10px; height:1px; background: #ccc;"></div>
+                <div style="position:absolute; top:30px; left:22px; right:10px; height:1px; background: #ccc;"></div>
+                <div style="position:absolute; top:42px; left:10px; width:8px; height:8px; border-radius:50%; border: 1.5px solid #00509d;"></div>
+                <div style="position:absolute; top:44px; left:22px; right:10px; height:1px; background: #ccc;"></div>
+              </div>
+              <div class="tpl-name">Atividades</div>
+              <div class="tpl-desc">EXERCÍCIOS</div>
+            </div>
+
+            <div class="tpl-card" draggable="true" data-template="anotacoes">
+              <div class="tpl-preview" style="background: #fff; position: relative;">
+                <div style="position:absolute; top:8px; left:50%; transform:translateX(-50%); font-family:'Space Grotesk'; font-size:6px; font-weight:300; color:#00509d; letter-spacing:0.3em;">ANOTAÇÕES</div>
+                <div style="position:absolute; top:18px; left:6px; right:6px; display:flex; flex-direction:column; gap:3.5px;">
+                  <div style="height:1px; background:rgba(0,80,157,0.2);"></div>
+                  <div style="height:1px; background:rgba(0,80,157,0.2);"></div>
+                  <div style="height:1px; background:rgba(0,80,157,0.2);"></div>
+                  <div style="height:1px; background:rgba(0,80,157,0.2);"></div>
+                  <div style="height:1px; background:rgba(0,80,157,0.2);"></div>
+                  <div style="height:1px; background:rgba(0,80,157,0.2);"></div>
+                  <div style="height:1px; background:rgba(0,80,157,0.2);"></div>
+                  <div style="height:1px; background:rgba(0,80,157,0.2);"></div>
+                  <div style="height:1px; background:rgba(0,80,157,0.2);"></div>
+                </div>
+              </div>
+              <div class="tpl-name">Anotações</div>
+              <div class="tpl-desc">PAUTADA</div>
+            </div>
+
+          </div>
+        </div>
+
+        <div class="pg-nav">
+          <div class="pg-nav-title">▾ Navegador de páginas</div>
+          <div class="pg-nav-list" id="pgNavList"></div>
+        </div>
+      </aside>
+
+    </div>
+  </main>
+</div>
+
+<!-- ============ MODAL ============ -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modal">
+    <div class="modal-header">
+      <div class="modal-icon" id="modalIcon"></div>
+      <div>
+        <div class="modal-title" id="modalTitle">Editar bloco</div>
+        <div class="modal-subtitle" id="modalSubtitle">// BLOCO</div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-footer">
+      <div class="modal-footer-tip" id="modalTip">⌘ Enter para salvar</div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeModal()">Cancelar</button>
+        <button class="btn primary" id="saveBtn" onclick="saveBlock()">Salvar bloco</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ===================== STATE ===================== */
+const state = {
+  spreads: [], // each: { left: { template: null, blocks: [] }, right: {...} }
+  zoom: 0.6,
+  marginsVisible: true,
+  currentEdit: null, // { spreadIdx, side, blockIdx?, blockType, isNew }
+};
+
+const BLOCK_CONFIG = {
+  'titulo-principal': { name: 'Título Principal', sub: '// 18pt · máx. 6 palavras', icon: 'T' },
+  'subtitulo':        { name: 'Subtítulo',        sub: '// 14pt · máx. 8 palavras', icon: 'S' },
+  'texto-principal':  { name: 'Texto Principal',  sub: '// 11pt · recuo 1,5 cm',   icon: '¶' },
+  'imagem':           { name: 'Imagem',           sub: '// título + legenda',      icon: '🖼' },
+  'oh-duvida':        { name: 'Boxe ÓH Dúvida',   sub: '// texto + imagem',        icon: '?' },
+};
+
+const TEMPLATE_NAMES = {
+  'capa': 'Capa',
+  'miolo': 'Miolo',
+  'atividades': 'Atividades',
+  'anotacoes': 'Anotações',
+};
+
+/* ===================== INIT ===================== */
+function init() {
+  // start with one spread (2 pages)
+  state.spreads.push({
+    left:  { template: null, blocks: [] },
+    right: { template: null, blocks: [] },
+  });
+  // seed some sample content so the page doesn't look empty
+  state.spreads[0].left.template = 'miolo';
+  state.spreads[0].left.blocks = [
+    { type: 'titulo-principal', data: { text: 'Leis de Kepler' } },
+    { type: 'subtitulo', data: { text: 'A dança dos planetas' } },
+    { type: 'texto-principal', data: { text: 'No início do século XVII, Johannes Kepler descreveu três leis fundamentais que governam o movimento dos planetas ao redor do Sol. Estas leis, baseadas nas observações meticulosas de Tycho Brahe, transformaram nossa compreensão do cosmos e lançaram as bases para a física moderna.' } },
+  ];
+  state.spreads[0].right.template = 'miolo';
+  state.spreads[0].right.blocks = [
+    { type: 'imagem', data: { title: 'Órbita elíptica', url: '', caption: 'Representação da primeira lei de Kepler: os planetas descrevem órbitas elípticas com o Sol em um dos focos.' } },
+    { type: 'oh-duvida', data: { text: 'Por que as órbitas dos planetas não são círculos perfeitos? A resposta está na geometria das elipses — uma órbita circular é apenas um caso particular.', url: '', caption: 'Elipse com dois focos marcados' } },
+  ];
+  render();
+}
+
+/* ===================== RENDER ===================== */
+function render() {
+  const container = document.getElementById('spreads');
+  container.innerHTML = '';
+
+  state.spreads.forEach((spread, idx) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'spread-wrap';
+    wrap.innerHTML = `<div class="spread-label">Páginas ${idx*2+1}–${idx*2+2}</div>`;
+
+    const sp = document.createElement('div');
+    sp.className = 'spread';
+    sp.style.transform = `scale(${state.zoom})`;
+    sp.dataset.spreadIdx = idx;
+
+    sp.appendChild(buildPage(idx, 'left', spread.left, idx*2+1));
+    sp.appendChild(buildPage(idx, 'right', spread.right, idx*2+2));
+
+    wrap.appendChild(sp);
+    container.appendChild(wrap);
+  });
+
+  document.getElementById('pageCount').textContent = String(state.spreads.length * 2).padStart(2,'0');
+  renderPageNav();
+  attachDropListeners();
+}
+
+function buildPage(spreadIdx, side, pageData, pageNum) {
+  const page = document.createElement('div');
+  page.className = `page ${side}-page`;
+  if (!state.marginsVisible) page.classList.add('hide-margins');
+  if (pageData.template) page.classList.add(`tpl-${pageData.template}`);
+  page.dataset.spreadIdx = spreadIdx;
+  page.dataset.side = side;
+
+  // template tag
+  if (pageData.template) {
+    const tag = document.createElement('div');
+    tag.className = 'page-template-tag';
+    tag.textContent = TEMPLATE_NAMES[pageData.template];
+    page.appendChild(tag);
+  }
+
+  // margins outline
+  const mg = document.createElement('div');
+  mg.className = 'page-margins';
+  page.appendChild(mg);
+
+  // page number
+  const pn = document.createElement('div');
+  pn.className = 'page-number';
+  pn.textContent = pageNum;
+  page.appendChild(pn);
+
+  // content
+  const content = document.createElement('div');
+  content.className = 'page-content';
+  content.dataset.spreadIdx = spreadIdx;
+  content.dataset.side = side;
+
+  // render each block
+  pageData.blocks.forEach((block, bidx) => {
+    content.appendChild(buildPlacedBlock(block, spreadIdx, side, bidx));
+  });
+
+  // end drop zone
+  const endDrop = document.createElement('div');
+  endDrop.className = 'drop-zone end-drop';
+  endDrop.dataset.spreadIdx = spreadIdx;
+  endDrop.dataset.side = side;
+  endDrop.dataset.dropIdx = pageData.blocks.length;
+  content.appendChild(endDrop);
+
+  page.appendChild(content);
+  return page;
+}
+
+function buildPlacedBlock(block, spreadIdx, side, blockIdx) {
+  const el = document.createElement('div');
+  el.className = `placed-block pb-type-${block.type}`;
+  el.dataset.spreadIdx = spreadIdx;
+  el.dataset.side = side;
+  el.dataset.blockIdx = blockIdx;
+
+  const inner = document.createElement('div');
+  inner.className = `pb-${block.type}`;
+  inner.innerHTML = renderBlockContent(block);
+  el.appendChild(inner);
+
+  const actions = document.createElement('div');
+  actions.className = 'pb-actions';
+  actions.innerHTML = `
+    <button class="pb-act-btn" title="Editar" onclick="event.stopPropagation(); editBlock(${spreadIdx}, '${side}', ${blockIdx})">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+    </button>
+    <button class="pb-act-btn del" title="Excluir" onclick="event.stopPropagation(); deleteBlock(${spreadIdx}, '${side}', ${blockIdx})">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L5 6"/></svg>
+    </button>
+  `;
+  el.appendChild(actions);
+
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.querySelectorAll('.placed-block.selected').forEach(n => n.classList.remove('selected'));
+    el.classList.add('selected');
+  });
+  el.addEventListener('dblclick', (e) => {
+    e.stopPropagation();
+    editBlock(spreadIdx, side, blockIdx);
+  });
+
+  return el;
+}
+
+function renderBlockContent(block) {
+  const d = block.data || {};
+  const empty = (v) => !v || !String(v).trim();
+
+  if (block.type === 'titulo-principal') {
+    return empty(d.text) ? '<span class="placeholder-text">[ Título Principal ]</span>' : escapeHtml(d.text);
+  }
+  if (block.type === 'subtitulo') {
+    return empty(d.text) ? '<span class="placeholder-text">[ Subtítulo ]</span>' : escapeHtml(d.text);
+  }
+  if (block.type === 'texto-principal') {
+    return empty(d.text) ? '<span class="placeholder-text">[ Clique para escrever o texto principal ]</span>' : escapeHtml(d.text);
+  }
+  if (block.type === 'imagem') {
+    const imgTag = d.url
+      ? `<img src="${escapeAttr(d.url)}" alt="${escapeAttr(d.title||'')}">`
+      : `[ Imagem ${d.title ? '— ' + escapeHtml(d.title) : '' }]`;
+    return `
+      ${d.title ? `<div class="im-title">${escapeHtml(d.title)}</div>` : ''}
+      <div class="im-img">${imgTag}</div>
+      ${d.caption ? `<div class="im-caption">${escapeHtml(d.caption)}</div>` : '<div class="im-caption" style="opacity:0.5;">[ legenda da imagem ]</div>'}
+    `;
+  }
+  if (block.type === 'oh-duvida') {
+    const imgTag = d.url
+      ? `<img src="${escapeAttr(d.url)}" alt="">`
+      : `[img]`;
+    return `
+      <div>
+        <div class="oh-head">ÓH Dúvida</div>
+        <div class="oh-text">${empty(d.text) ? '<span class="placeholder-text">[ Nota explicativa de até 60 palavras ]</span>' : escapeHtml(d.text)}</div>
+        ${d.caption ? `<div class="oh-caption">${escapeHtml(d.caption)}</div>` : ''}
+      </div>
+      <div class="oh-img">${imgTag}</div>
+    `;
+  }
+  return '';
+}
+
+function renderPageNav() {
+  const list = document.getElementById('pgNavList');
+  list.innerHTML = '';
+  state.spreads.forEach((s, idx) => {
+    const item = document.createElement('div');
+    item.className = 'pg-nav-item' + (idx === 0 ? ' active' : '');
+    item.innerHTML = `
+      <div class="pg-nav-thumb"><div class="mini"></div><div class="mini"></div></div>
+      <div class="pg-nav-info"><span class="n">${String(idx*2+1).padStart(2,'0')}–${String(idx*2+2).padStart(2,'0')}</span>${s.left.template ? ' · '+TEMPLATE_NAMES[s.left.template] : ''}</div>
+    `;
+    item.addEventListener('click', () => {
+      document.querySelectorAll('.pg-nav-item').forEach(n => n.classList.remove('active'));
+      item.classList.add('active');
+      const target = document.querySelectorAll('.spread-wrap')[idx];
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    list.appendChild(item);
+  });
+}
+
+/* ===================== DRAG & DROP ===================== */
+let dragData = null;
+let dragGhost = null;
+
+document.querySelectorAll('.block-item').forEach(item => {
+  item.addEventListener('dragstart', (e) => {
+    dragData = { kind: 'block', type: item.dataset.block };
+    item.classList.add('dragging');
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'copy';
+      e.dataTransfer.setData('text/plain', 'block');
+    }
+    setDragGhost('+ ' + BLOCK_CONFIG[dragData.type].name, e);
+    // show drop zones between blocks
+    activateDropZones();
+  });
+  item.addEventListener('dragend', () => {
+    item.classList.remove('dragging');
+    deactivateDropZones();
+    removeDragGhost();
+    dragData = null;
+  });
+});
+
+document.querySelectorAll('.tpl-card').forEach(item => {
+  item.addEventListener('dragstart', (e) => {
+    dragData = { kind: 'template', template: item.dataset.template };
+    item.classList.add('dragging');
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'copy';
+      e.dataTransfer.setData('text/plain', 'template');
+    }
+    setDragGhost('▦ ' + TEMPLATE_NAMES[dragData.template], e);
+  });
+  item.addEventListener('dragend', () => {
+    item.classList.remove('dragging');
+    removeDragGhost();
+    dragData = null;
+  });
+});
+
+document.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  if (dragGhost) {
+    dragGhost.style.left = (e.clientX + 12) + 'px';
+    dragGhost.style.top = (e.clientY + 12) + 'px';
+  }
+});
+
+function setDragGhost(text, e) {
+  removeDragGhost();
+  dragGhost = document.createElement('div');
+  dragGhost.className = 'drag-ghost';
+  dragGhost.textContent = text;
+  dragGhost.style.left = (e.clientX + 12) + 'px';
+  dragGhost.style.top = (e.clientY + 12) + 'px';
+  document.body.appendChild(dragGhost);
+}
+function removeDragGhost() { if (dragGhost) { dragGhost.remove(); dragGhost = null; } }
+
+function activateDropZones() {
+  // make end-drop zones visible & add between-block drop zones
+  document.querySelectorAll('.page-content').forEach(content => {
+    // mark existing zones
+    content.querySelectorAll('.drop-zone').forEach(z => z.classList.add('active'));
+    // insert between-block zones
+    const blocks = Array.from(content.querySelectorAll('.placed-block'));
+    blocks.forEach((b, i) => {
+      if (b.previousElementSibling && b.previousElementSibling.classList.contains('drop-zone')) return;
+      const dz = document.createElement('div');
+      dz.className = 'drop-zone active inter-drop';
+      dz.dataset.spreadIdx = b.dataset.spreadIdx;
+      dz.dataset.side = b.dataset.side;
+      dz.dataset.dropIdx = i;
+      content.insertBefore(dz, b);
+    });
+  });
+}
+
+function deactivateDropZones() {
+  document.querySelectorAll('.drop-zone.inter-drop').forEach(z => z.remove());
+  document.querySelectorAll('.drop-zone').forEach(z => {
+    z.classList.remove('active','drop-target');
+  });
+}
+
+function attachDropListeners() {
+  // blocks → drop-zones on page-content
+  document.addEventListener('dragover', handleDragOver, true);
+  document.addEventListener('drop', handleDrop, true);
+}
+
+function handleDragOver(e) {
+  if (!dragData) return;
+  const target = e.target;
+
+  // Template dropping on a page
+  if (dragData.kind === 'template') {
+    const page = target.closest?.('.page');
+    document.querySelectorAll('.page').forEach(p => p.style.outline = '');
+    if (page) {
+      page.style.outline = '3px solid var(--gold-500)';
+      page.style.outlineOffset = '-3px';
+    }
+    return;
+  }
+
+  // Block dropping: highlight nearest drop-zone
+  const dz = target.closest?.('.drop-zone');
+  document.querySelectorAll('.drop-zone').forEach(z => z.classList.remove('drop-target'));
+  if (dz) dz.classList.add('drop-target');
+}
+
+function handleDrop(e) {
+  if (!dragData) return;
+  e.preventDefault();
+
+  if (dragData.kind === 'template') {
+    const page = e.target.closest?.('.page');
+    document.querySelectorAll('.page').forEach(p => p.style.outline = '');
+    if (page) {
+      const spreadIdx = parseInt(page.dataset.spreadIdx, 10);
+      const side = page.dataset.side;
+      state.spreads[spreadIdx][side].template = dragData.template;
+      render();
+      toast(`Modelo "${TEMPLATE_NAMES[dragData.template]}" aplicado à página`);
+    }
+    return;
+  }
+
+  const dz = e.target.closest?.('.drop-zone');
+  if (!dz) { deactivateDropZones(); return; }
+
+  const spreadIdx = parseInt(dz.dataset.spreadIdx, 10);
+  const side = dz.dataset.side;
+  const dropIdx = parseInt(dz.dataset.dropIdx, 10);
+  const blockType = dragData.type;
+
+  // open modal to fill content
+  openEditor({
+    spreadIdx, side, blockType,
+    insertAt: dropIdx,
+    isNew: true,
+    data: defaultDataFor(blockType),
+  });
+
+  deactivateDropZones();
+}
+
+function defaultDataFor(type) {
+  switch (type) {
+    case 'titulo-principal':
+    case 'subtitulo':
+    case 'texto-principal':
+      return { text: '' };
+    case 'imagem':
+      return { title: '', url: '', caption: '' };
+    case 'oh-duvida':
+      return { text: '', url: '', caption: '' };
+  }
+  return {};
+}
+
+/* ===================== EDIT / SAVE BLOCKS ===================== */
+function editBlock(spreadIdx, side, blockIdx) {
+  const block = state.spreads[spreadIdx][side].blocks[blockIdx];
+  openEditor({
+    spreadIdx, side, blockType: block.type,
+    blockIdx, isNew: false,
+    data: JSON.parse(JSON.stringify(block.data)),
+  });
+}
+
+function deleteBlock(spreadIdx, side, blockIdx) {
+  state.spreads[spreadIdx][side].blocks.splice(blockIdx, 1);
+  render();
+  toast('Bloco removido');
+}
+
+function openEditor(ctx) {
+  state.currentEdit = ctx;
+  const cfg = BLOCK_CONFIG[ctx.blockType];
+
+  document.getElementById('modalTitle').textContent = (ctx.isNew ? 'Novo · ' : 'Editar · ') + cfg.name;
+  document.getElementById('modalSubtitle').textContent = cfg.sub;
+  document.getElementById('modalIcon').innerHTML = iconForBlock(ctx.blockType);
+
+  const body = document.getElementById('modalBody');
+  body.innerHTML = renderModalForm(ctx.blockType, ctx.data);
+
+  document.getElementById('modalOverlay').classList.add('open');
+  // wire counters + first focus
+  setTimeout(() => {
+    const first = body.querySelector('input, textarea');
+    if (first) first.focus();
+    wireCounters(body, ctx.blockType);
+  }, 50);
+}
+
+function iconForBlock(type) {
+  const svgs = {
+    'titulo-principal': '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>',
+    'subtitulo':        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 4h12M4 12h16M6 20h12"/></svg>',
+    'texto-principal':  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>',
+    'imagem':           '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>',
+    'oh-duvida':        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+  };
+  return svgs[type] || '';
+}
+
+function renderModalForm(type, data) {
+  if (type === 'titulo-principal') {
+    return `
+      <div class="field">
+        <label>Título <span class="field-hint">máx. <span class="max">6</span> palavras · <span class="count" data-count="text" data-max="6">0</span>/6</span></label>
+        <input type="text" name="text" value="${escapeAttr(data.text||'')}" placeholder="Ex: Leis de Kepler" />
+      </div>
+      <div style="padding:12px; background:rgba(0,80,157,0.08); border-radius:8px; font-size:12px; color:var(--text-2); line-height:1.5;">
+        <strong style="color:var(--gold-500);">Regras do bloco:</strong> Será renderizado em Merriweather Bold, 18pt, cor azul-profundo na página.
+      </div>
+    `;
+  }
+  if (type === 'subtitulo') {
+    return `
+      <div class="field">
+        <label>Subtítulo <span class="field-hint">máx. <span class="max">8</span> palavras · <span class="count" data-count="text" data-max="8">0</span>/8</span></label>
+        <input type="text" name="text" value="${escapeAttr(data.text||'')}" placeholder="Ex: A dança dos planetas" />
+      </div>
+    `;
+  }
+  if (type === 'texto-principal') {
+    return `
+      <div class="field">
+        <label>Texto principal <span class="field-hint">11pt · recuo de 1,5cm · quebra automática em novas páginas</span></label>
+        <textarea name="text" rows="10" placeholder="Escreva o parágrafo…">${escapeHtml(data.text||'')}</textarea>
+      </div>
+      <div style="padding:12px; background:rgba(253,197,0,0.06); border-radius:8px; font-size:12px; color:var(--text-2); line-height:1.5; border-left: 2px solid var(--gold-500);">
+        <strong style="color:var(--gold-500);">Dica:</strong> Se o texto ultrapassar o limite da página, o sistema criará automaticamente novas páginas à direita (depois à esquerda da próxima dobradura) preservando o fluxo.
+      </div>
+    `;
+  }
+  if (type === 'imagem') {
+    return `
+      <div class="field">
+        <label>Título da imagem <span class="field-hint">máx. <span class="max">5</span> palavras · <span class="count" data-count="title" data-max="5">0</span>/5</span></label>
+        <input type="text" name="title" value="${escapeAttr(data.title||'')}" placeholder="Ex: Órbita elíptica" />
+      </div>
+      <div class="field">
+        <label>Link da imagem <span class="field-hint">URL · ou use o upload abaixo</span></label>
+        <input type="text" name="url" value="${escapeAttr(data.url||'')}" placeholder="https://… ou cole uma URL" />
+      </div>
+      <div class="field">
+        <label>Arquivo <span class="field-hint">PNG, JPG, SVG · até 10MB</span></label>
+        <div class="file-drop ${data.url ? 'has-file' : ''}" id="fileDrop">
+          ${data.url ? `<img class="file-preview" src="${escapeAttr(data.url)}" alt="preview">` : `
+            <div class="icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+          `}
+          <div class="text">${data.url ? 'Arquivo anexado · clique para trocar' : 'Clique ou arraste a imagem aqui'}</div>
+          <div class="sub">PNG · JPG · SVG</div>
+          <input type="file" id="fileInput" accept="image/*" style="display:none;">
+        </div>
+      </div>
+      <div class="field">
+        <label>Legenda <span class="field-hint">máx. <span class="max">20</span> palavras · <span class="count" data-count="caption" data-max="20">0</span>/20</span></label>
+        <textarea name="caption" rows="3" placeholder="Descreva brevemente a imagem…">${escapeHtml(data.caption||'')}</textarea>
+      </div>
+    `;
+  }
+  if (type === 'oh-duvida') {
+    return `
+      <div class="field">
+        <label>Texto do boxe <span class="field-hint">máx. <span class="max">60</span> palavras · <span class="count" data-count="text" data-max="60">0</span>/60</span></label>
+        <textarea name="text" rows="5" placeholder="Escreva a nota explicativa ou pergunta provocadora…">${escapeHtml(data.text||'')}</textarea>
+      </div>
+      <div class="field">
+        <label>Link da imagem <span class="field-hint">URL · (sem título, apenas legenda)</span></label>
+        <input type="text" name="url" value="${escapeAttr(data.url||'')}" placeholder="https://…" />
+      </div>
+      <div class="field">
+        <label>Arquivo</label>
+        <div class="file-drop ${data.url ? 'has-file' : ''}" id="fileDrop">
+          ${data.url ? `<img class="file-preview" src="${escapeAttr(data.url)}" alt="preview">` : `
+            <div class="icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+          `}
+          <div class="text">${data.url ? 'Imagem anexada' : 'Clique ou arraste a imagem aqui'}</div>
+          <div class="sub">PNG · JPG · SVG</div>
+          <input type="file" id="fileInput" accept="image/*" style="display:none;">
+        </div>
+      </div>
+      <div class="field">
+        <label>Legenda da imagem <span class="field-hint">máx. <span class="max">20</span> palavras · <span class="count" data-count="caption" data-max="20">0</span>/20</span></label>
+        <textarea name="caption" rows="2" placeholder="Legenda curta da imagem…">${escapeHtml(data.caption||'')}</textarea>
+      </div>
+    `;
+  }
+  return '';
+}
+
+function wireCounters(body, type) {
+  body.querySelectorAll('[data-count]').forEach(badge => {
+    const name = badge.dataset.count;
+    const max = parseInt(badge.dataset.max, 10);
+    const field = body.querySelector(`[name="${name}"]`);
+    if (!field) return;
+    const update = () => {
+      const words = (field.value.trim().match(/\S+/g) || []).length;
+      badge.textContent = words;
+      badge.classList.toggle('over', words > max);
+    };
+    field.addEventListener('input', update);
+    update();
+  });
+
+  const fileDrop = body.querySelector('#fileDrop');
+  const fileInput = body.querySelector('#fileInput');
+  const urlInput = body.querySelector('[name="url"]');
+  if (fileDrop && fileInput) {
+    fileDrop.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        if (urlInput) urlInput.value = ev.target.result;
+        fileDrop.classList.add('has-file');
+        fileDrop.innerHTML = `
+          <img class="file-preview" src="${ev.target.result}" alt="preview">
+          <div class="text">Arquivo anexado · clique para trocar</div>
+          <div class="sub">${file.name}</div>
+          <input type="file" id="fileInput" accept="image/*" style="display:none;">
+        `;
+        // re-wire since innerHTML replaced
+        const newInput = fileDrop.querySelector('#fileInput');
+        fileDrop.addEventListener('click', () => newInput.click());
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+}
+
+function saveBlock() {
+  if (!state.currentEdit) return;
+  const body = document.getElementById('modalBody');
+  const data = {};
+  body.querySelectorAll('[name]').forEach(el => {
+    data[el.name] = el.value;
+  });
+
+  const ctx = state.currentEdit;
+
+  if (ctx.isNew) {
+    const block = { type: ctx.blockType, data };
+    state.spreads[ctx.spreadIdx][ctx.side].blocks.splice(ctx.insertAt, 0, block);
+    toast('Bloco adicionado');
+  } else {
+    state.spreads[ctx.spreadIdx][ctx.side].blocks[ctx.blockIdx].data = data;
+    toast('Bloco atualizado');
+  }
+
+  closeModal();
+  render();
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+  state.currentEdit = null;
+}
+
+document.getElementById('modalOverlay').addEventListener('click', (e) => {
+  if (e.target.id === 'modalOverlay') closeModal();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && state.currentEdit) closeModal();
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && state.currentEdit) {
+    e.preventDefault();
+    saveBlock();
+  }
+});
+
+/* deselect on empty click */
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.placed-block')) {
+    document.querySelectorAll('.placed-block.selected').forEach(n => n.classList.remove('selected'));
+  }
+});
+
+/* ===================== UTILITY ===================== */
+function addSpread() {
+  state.spreads.push({ left: { template: null, blocks: [] }, right: { template: null, blocks: [] } });
+  render();
+  toast('Nova dobradura adicionada (2 páginas)');
+  setTimeout(() => {
+    const all = document.querySelectorAll('.spread-wrap');
+    if (all.length) all[all.length-1].scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 100);
+}
+
+function setZoom(delta) {
+  state.zoom = Math.max(0.3, Math.min(1.0, state.zoom + delta));
+  document.getElementById('zoomValue').textContent = Math.round(state.zoom * 100) + '%';
+  document.querySelectorAll('.spread').forEach(s => s.style.transform = `scale(${state.zoom})`);
+}
+
+function toggleMargins() {
+  state.marginsVisible = !state.marginsVisible;
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('hide-margins', !state.marginsVisible));
+}
+
+function escapeHtml(s) {
+  return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function escapeAttr(s) { return escapeHtml(s); }
+
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+init();
+</script>
+</body>
+</html>

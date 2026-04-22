@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Autoria IA — Autores</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-0:#05060a;--bg-1:#0a0d14;--bg-2:#10141e;
+    --navy-900:#00296b;--navy-700:#003f88;--navy-500:#00509d;--navy-300:#3a7bc8;
+    --gold-500:#fdc500;--gold-400:#ffd500;
+    --text-0:#f5f6f8;--text-1:#c8ccd6;--text-2:#848a98;--text-3:#4a5060;
+    --border:rgba(255,255,255,.08);--border-strong:rgba(255,255,255,.14);
+    --glass:rgba(255,255,255,.03);--glass-hover:rgba(255,255,255,.06);
+    --green:#4ade80;--red:#f87171;--amber:#f59e0b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg-0);color:var(--text-0);font-family:'Inter',sans-serif;font-size:14px;overflow:hidden;-webkit-font-smoothing:antialiased}
+
+  .starfield{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+  .stars{position:absolute;inset:-20%;background-image:radial-gradient(1px 1px at 20% 30%,rgba(255,255,255,.5),transparent),radial-gradient(1px 1px at 70% 20%,rgba(255,255,255,.4),transparent),radial-gradient(1px 1px at 55% 45%,rgba(253,197,0,.3),transparent);background-size:700px 700px;animation:drift 160s linear infinite}
+  @keyframes drift{to{transform:translate(-400px,-200px)}}
+  .nebula{position:absolute;border-radius:50%;filter:blur(120px);opacity:.15;pointer-events:none}
+  .nebula.n1{top:-200px;left:-200px;width:600px;height:600px;background:radial-gradient(circle,#00509d,transparent 60%)}
+  .nebula.n2{bottom:-300px;right:-200px;width:700px;height:700px;background:radial-gradient(circle,#00296b,transparent 60%)}
+
+  .app{position:relative;z-index:1;display:grid;grid-template-columns:auto 1fr;height:100vh}
+
+  /* ── SIDEBAR ── */
+  .sidebar{width:72px;height:100vh;background:rgba(10,13,20,.65);backdrop-filter:blur(20px);border-right:1px solid var(--border);display:flex;flex-direction:column;transition:width .35s cubic-bezier(.4,0,.2,1);overflow:hidden}
+  .sidebar.expanded{width:260px}
+  .sidebar-header{padding:22px 20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border);min-height:72px}
+  .logo-mark{width:36px;height:36px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+  .logo-mark img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 8px rgba(253,197,0,.35))}
+  .logo-text{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:15px;letter-spacing:.02em;white-space:nowrap;opacity:0;transition:opacity .2s}
+  .logo-text span{color:var(--gold-500)}
+  .sidebar.expanded .logo-text{opacity:1}
+  .collapse-btn{margin-left:auto;width:28px;height:28px;border-radius:6px;background:transparent;border:1px solid var(--border);color:var(--text-2);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;transform:rotate(180deg)}
+  .sidebar.expanded .collapse-btn{transform:rotate(0deg)}
+  .collapse-btn:hover{background:var(--glass)}
+  .sidebar-section{padding:12px 8px;border-bottom:1px solid var(--border)}
+  .sidebar-label{padding:4px 12px 8px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text-3);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;opacity:0;transition:opacity .2s}
+  .sidebar.expanded .sidebar-label{opacity:1}
+  .nav-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;color:var(--text-2);cursor:pointer;transition:all .2s;white-space:nowrap;text-decoration:none;border:none;background:transparent;width:100%}
+  .nav-item:hover{background:var(--glass-hover);color:var(--text-0)}
+  .nav-item.active{background:linear-gradient(135deg,rgba(0,80,157,.2),rgba(0,40,107,.1));color:var(--gold-500);border:1px solid rgba(0,80,157,.2)}
+  .nav-item .icon{width:48px;height:24px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-left:-4px}
+  .nav-item .label{font-size:13px;font-weight:500;opacity:0;transition:opacity .2s}
+  .sidebar.expanded .nav-item .label{opacity:1}
+
+  /* ── MAIN ── */
+  .main{display:flex;flex-direction:column;overflow:hidden}
+  .topbar{height:60px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:16px;padding:0 24px;background:rgba(10,13,20,.4);backdrop-filter:blur(12px);flex-shrink:0}
+  .crumb{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-2);display:flex;align-items:center;gap:6px}
+  .crumb a{color:var(--text-2);text-decoration:none;transition:color .2s}.crumb a:hover{color:var(--gold-500)}
+  .crumb .sep{color:var(--text-3)}.crumb .current{color:var(--text-0)}
+  .user-btn{margin-left:auto;height:34px;padding:0 12px;background:var(--glass);border:1px solid var(--border);border-radius:8px;color:var(--text-1);cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-family:inherit;font-size:12px;font-weight:500;transition:all .2s}
+  .user-btn:hover{background:var(--glass-hover);color:var(--gold-500)}
+
+  /* ── TWO-PANEL LAYOUT ── */
+  .panels{display:flex;flex:1;overflow:hidden}
+
+  /* LEFT PANEL — author list */
+  .panel-left{width:320px;flex-shrink:0;border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+  .panel-left-head{padding:16px;border-bottom:1px solid var(--border);flex-shrink:0}
+  .search-wrap{position:relative}
+  .search-wrap svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-3);pointer-events:none}
+  .search-input{width:100%;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:8px;padding:8px 10px 8px 32px;color:var(--text-0);font-family:inherit;font-size:12px;outline:none;transition:border-color .2s}
+  .search-input:focus{border-color:var(--navy-300)}
+  .author-count{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-3);margin-top:8px;letter-spacing:.06em}
+  .author-list{overflow-y:auto;flex:1;padding:8px}
+  .author-list::-webkit-scrollbar{width:3px}
+  .author-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.06)}
+  .author-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;cursor:pointer;transition:all .2s;border:1px solid transparent}
+  .author-item:hover{background:var(--glass-hover)}
+  .author-item.active{background:linear-gradient(135deg,rgba(0,80,157,.15),rgba(0,40,107,.08));border-color:rgba(0,80,157,.25)}
+  .a-avatar{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:14px;flex-shrink:0;color:#fff}
+  .a-info{flex:1;min-width:0}
+  .a-name{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .a-email{font-size:11px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .a-proj-badge{flex-shrink:0;background:rgba(0,80,157,.15);border:1px solid rgba(0,80,157,.25);border-radius:10px;padding:2px 8px;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--navy-300)}
+
+  /* RIGHT PANEL — detail */
+  .panel-right{flex:1;overflow-y:auto;display:flex;flex-direction:column}
+  .panel-right::-webkit-scrollbar{width:4px}
+  .panel-right::-webkit-scrollbar-thumb{background:rgba(255,255,255,.06)}
+  .detail-wrap{padding:28px 32px;display:flex;flex-direction:column;gap:24px;max-width:780px}
+
+  /* author header */
+  .detail-header{display:flex;align-items:flex-start;gap:20px}
+  .detail-avatar{width:64px;height:64px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:24px;flex-shrink:0;color:#fff}
+  .detail-name{font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:600;line-height:1.2}
+  .detail-email{font-size:13px;color:var(--text-2);margin-top:4px}
+  .detail-joined{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-3);margin-top:6px;letter-spacing:.06em}
+  .btn-edit-profile{margin-left:auto;height:32px;padding:0 14px;background:var(--glass);border:1px solid var(--border);border-radius:7px;color:var(--text-2);font-family:inherit;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;transition:all .2s;flex-shrink:0}
+  .btn-edit-profile:hover{background:var(--glass-hover);color:var(--text-0);border-color:var(--border-strong)}
+
+  /* stats row */
+  .stats-row{display:flex;gap:12px}
+  .stat-card{flex:1;background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+  .stat-num{font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:600}
+  .stat-label{font-size:11px;color:var(--text-3);margin-top:3px}
+  .stat-card.green .stat-num{color:var(--green)}
+  .stat-card.red   .stat-num{color:var(--red)}
+  .stat-card.blue  .stat-num{color:var(--navy-300)}
+
+  /* section card */
+  .section-card{background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+  .sc-head{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+  .sc-title{font-family:'Space Grotesk',sans-serif;font-size:13px;font-weight:600}
+  .sc-body{padding:0}
+
+  /* project rows */
+  .proj-row{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--border);transition:background .15s}
+  .proj-row:last-child{border-bottom:none}
+  .proj-row:hover{background:rgba(255,255,255,.02)}
+  .proj-name{flex:1;font-size:13px;font-weight:500}
+  .proj-disc{font-size:11px;color:var(--text-3);margin-top:2px}
+  .role-badge{padding:3px 10px;border-radius:4px;font-size:11px;font-weight:600}
+  .role-Autor{background:rgba(58,123,200,.15);color:#5ba4f5;border:1px solid rgba(58,123,200,.25)}
+  .role-Coautor{background:rgba(124,58,237,.12);color:#a78bfa;border:1px solid rgba(124,58,237,.2)}
+  .role-Revisor{background:rgba(217,119,6,.12);color:#f59e0b;border:1px solid rgba(217,119,6,.2)}
+  .role-Ilustrador{background:rgba(219,39,119,.1);color:#f472b6;border:1px solid rgba(219,39,119,.18)}
+  .role-Coordenador{background:rgba(5,150,105,.1);color:#34d399;border:1px solid rgba(5,150,105,.18)}
+  .btn-remove-proj{width:28px;height:28px;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--text-3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0}
+  .btn-remove-proj:hover{border-color:rgba(248,113,113,.4);color:var(--red);background:rgba(248,113,113,.06)}
+
+  /* add to project form */
+  .add-proj-form{padding:14px 18px;display:flex;gap:8px;align-items:flex-end;border-top:1px solid var(--border);background:rgba(255,255,255,.01)}
+  .add-proj-form select,.add-proj-form .role-select{background:rgba(255,255,255,.05);border:1px solid var(--border-strong);border-radius:7px;padding:7px 10px;color:var(--text-0);font-family:inherit;font-size:12px;outline:none;cursor:pointer;transition:border-color .2s}
+  .add-proj-form select:focus,.add-proj-form .role-select:focus{border-color:var(--navy-300)}
+  .add-proj-form select option,.add-proj-form .role-select option{background:#10141e}
+  .add-proj-form select{flex:1;min-width:0}
+  .btn-add-proj{height:34px;padding:0 14px;background:linear-gradient(135deg,rgba(0,80,157,.3),rgba(0,40,107,.2));border:1px solid rgba(0,80,157,.4);border-radius:7px;color:var(--navy-300);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;transition:all .2s}
+  .btn-add-proj:hover{background:linear-gradient(135deg,rgba(0,80,157,.45),rgba(0,40,107,.3))}
+  .btn-add-proj:disabled{opacity:.4;cursor:not-allowed}
+
+  /* action zone */
+  .action-zone{display:flex;flex-direction:column;gap:10px}
+  .action-zone-title{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px}
+  .btn-impersonate{display:flex;align-items:center;gap:10px;padding:14px 18px;background:linear-gradient(135deg,rgba(253,197,0,.12),rgba(253,197,0,.05));border:1px solid rgba(253,197,0,.3);border-radius:10px;color:var(--gold-400);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;width:100%;text-align:left;transition:all .2s}
+  .btn-impersonate:hover{background:linear-gradient(135deg,rgba(253,197,0,.2),rgba(253,197,0,.08));border-color:rgba(253,197,0,.5)}
+  .btn-impersonate .imp-icon{width:36px;height:36px;background:rgba(253,197,0,.12);border:1px solid rgba(253,197,0,.25);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .btn-impersonate .imp-text{flex:1}
+  .btn-impersonate .imp-label{font-size:13px;font-weight:600}
+  .btn-impersonate .imp-sub{font-size:11px;color:rgba(253,197,0,.6);font-weight:400;margin-top:1px}
+  .btn-delete-author{display:flex;align-items:center;gap:10px;padding:13px 18px;background:rgba(248,113,113,.04);border:1px solid rgba(248,113,113,.15);border-radius:10px;color:var(--red);font-family:inherit;font-size:13px;cursor:pointer;width:100%;text-align:left;transition:all .2s}
+  .btn-delete-author:hover{background:rgba(248,113,113,.08);border-color:rgba(248,113,113,.3)}
+
+  /* empty / loading */
+  .empty-detail{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--text-3);text-align:center;padding:40px}
+  .empty-icon{width:56px;height:56px;border-radius:14px;background:rgba(255,255,255,.02);border:1px solid var(--border);display:flex;align-items:center;justify-content:center}
+  .empty-title{font-family:'Space Grotesk',sans-serif;font-size:15px;color:var(--text-2);font-weight:500}
+  .spin{width:18px;height:18px;border:2px solid rgba(255,255,255,.08);border-top-color:var(--navy-300);border-radius:50%;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* edit modal */
+  .modal-overlay{position:fixed;inset:0;background:rgba(5,6,10,.82);backdrop-filter:blur(6px);z-index:200;display:none;align-items:center;justify-content:center;padding:40px}
+  .modal-overlay.open{display:flex;animation:fadeIn .2s}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .modal{width:100%;max-width:440px;background:linear-gradient(160deg,rgba(16,20,30,.99),rgba(10,13,20,.99));border:1px solid var(--border-strong);border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.7)}
+  .modal-head{padding:18px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+  .modal-icon{width:34px;height:34px;border-radius:8px;background:rgba(0,80,157,.15);border:1px solid rgba(0,80,157,.25);display:flex;align-items:center;justify-content:center;color:var(--navy-300)}
+  .modal-title{font-family:'Space Grotesk',sans-serif;font-size:15px;font-weight:500}
+  .modal-close{margin-left:auto;width:30px;height:30px;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--text-2);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s}
+  .modal-close:hover{color:var(--red);border-color:rgba(248,113,113,.3)}
+  .modal-body{padding:22px}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:11px;color:var(--text-2);font-weight:500;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+  .field input,.field select{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--border-strong);border-radius:8px;padding:9px 12px;color:var(--text-0);font-family:inherit;font-size:13px;outline:none;transition:border-color .2s}
+  .field input:focus,.field select:focus{border-color:var(--navy-300)}
+  .field select{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23848a98' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:30px;appearance:none;-webkit-appearance:none}
+  .field select option{background:#10141e;color:var(--text-0)}
+  .modal-foot{padding:14px 22px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+  .btn{height:34px;padding:0 16px;border-radius:7px;font-family:inherit;font-size:12px;font-weight:500;cursor:pointer;transition:all .2s;border:1px solid var(--border);background:var(--glass);color:var(--text-1)}
+  .btn:hover{background:var(--glass-hover);color:var(--text-0)}
+  .btn.primary{background:linear-gradient(135deg,var(--navy-500),var(--navy-700));border-color:var(--navy-300);color:var(--text-0)}
+  .btn.primary:hover{background:linear-gradient(135deg,var(--navy-700),var(--navy-900))}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+
+  /* toast */
+  #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:rgba(16,20,30,.98);border:1px solid var(--border-strong);border-radius:8px;padding:10px 20px;font-size:12px;color:var(--text-1);z-index:9999;transition:transform .3s;pointer-events:none;white-space:nowrap}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+
+  /* auth overlay */
+  #authOverlay{position:fixed;inset:0;z-index:2000;background:rgba(5,6,10,.92);backdrop-filter:blur(24px);display:flex;align-items:center;justify-content:center}
+  #authOverlay.hidden{display:none}
+  .auth-box{width:100%;max-width:400px;background:var(--bg-2);border:1px solid var(--border-strong);border-radius:16px;overflow:hidden;box-shadow:0 40px 80px rgba(0,0,0,.7)}
+  .auth-header{padding:32px 32px 24px;text-align:center}
+  .auth-logo{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px;margin-bottom:4px}
+  .auth-logo span{color:var(--gold-500)}
+  .auth-sub{font-size:12px;color:var(--text-2)}
+  .auth-tabs{display:flex;border-bottom:1px solid var(--border);margin:0 32px}
+  .auth-tab{flex:1;padding:10px;text-align:center;font-size:13px;font-weight:500;cursor:pointer;color:var(--text-2);border-bottom:2px solid transparent;transition:all .2s}
+  .auth-tab.active{color:var(--gold-500);border-bottom-color:var(--gold-500)}
+  .auth-form{padding:28px 32px 32px;display:flex;flex-direction:column;gap:14px}
+  .auth-form.hidden{display:none}
+  .auth-field{display:flex;flex-direction:column;gap:6px}
+  .auth-field label{font-size:11px;color:var(--text-2);font-weight:500;text-transform:uppercase;letter-spacing:.06em}
+  .auth-field input{background:rgba(255,255,255,.05);border:1px solid var(--border-strong);border-radius:8px;padding:10px 14px;color:var(--text-0);font-family:inherit;font-size:13px;outline:none;transition:border-color .2s}
+  .auth-field input:focus{border-color:var(--navy-300)}
+  .auth-btn{margin-top:4px;padding:12px;background:linear-gradient(135deg,var(--navy-500),var(--navy-700));border:1px solid var(--navy-300);border-radius:8px;color:var(--text-0);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s}
+  .auth-btn:hover{background:linear-gradient(135deg,var(--navy-700),var(--navy-900))}
+  .auth-btn:disabled{opacity:.5;cursor:not-allowed}
+  .auth-error{font-size:12px;color:#ff8a8a;text-align:center;min-height:16px}
+</style>
+</head>
+<body>
+<div class="starfield"><div class="nebula n1"></div><div class="nebula n2"></div><div class="stars"></div></div>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-mark"><img src="assets/logo-ec.png" alt="EC"></div>
+      <div class="logo-text">Autoria<span>·</span>IA</div>
+      <button class="collapse-btn" onclick="document.getElementById('sidebar').classList.toggle('expanded')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">Navegação</div>
+      <a class="nav-item" href="app.html"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg></span><span class="label">Dashboard</span></a>
+      <a class="nav-item" href="projetos.html"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span><span class="label">Projetos</span></a>
+      <a class="nav-item active" href="autores-admin.html"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0-3-3.85"/></svg></span><span class="label">Autores</span></a>
+      <a class="nav-item" href="autoria-home.html"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></span><span class="label">Autoria</span></a>
+      <a class="nav-item" href="biblioteca.html"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="label">Biblioteca</span></a>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb"><a href="app.html">Estação</a><span class="sep">/</span><span class="current">Autores</span></div>
+      <button class="user-btn" id="userBtn" onclick="doLogout()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg><span id="userLabel">–</span></button>
+    </header>
+
+    <div class="panels">
+      <!-- LEFT: Author list -->
+      <div class="panel-left">
+        <div class="panel-left-head">
+          <div class="search-wrap">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input class="search-input" id="searchInput" type="text" placeholder="Buscar autor…" oninput="filterAuthors()">
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px">
+            <div class="author-count" id="authorCount">Carregando…</div>
+            <button onclick="openCreateModal()" style="height:26px;padding:0 10px;background:linear-gradient(135deg,rgba(0,80,157,.3),rgba(0,40,107,.2));border:1px solid rgba(0,80,157,.4);border-radius:6px;color:var(--navy-300);font-family:inherit;font-size:11px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px;transition:all .2s;white-space:nowrap" onmouseover="this.style.background='linear-gradient(135deg,rgba(0,80,157,.45),rgba(0,40,107,.3))'" onmouseout="this.style.background='linear-gradient(135deg,rgba(0,80,157,.3),rgba(0,40,107,.2))'">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Novo autor
+            </button>
+          </div>
+        </div>
+        <div class="author-list" id="authorList"></div>
+      </div>
+
+      <!-- RIGHT: Detail -->
+      <div class="panel-right" id="panelRight">
+        <div class="empty-detail">
+          <div class="empty-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:.35"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/></svg></div>
+          <div class="empty-title">Selecione um autor</div>
+          <div style="font-size:12px;color:var(--text-3);max-width:260px;line-height:1.6">Clique em um autor na lista para ver detalhes, gerenciar projetos e acessar como esse usuário.</div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- EDIT MODAL -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></div>
+      <div class="modal-title">Editar perfil do autor</div>
+      <button class="modal-close" onclick="closeEditModal()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="field"><label>Nome completo</label><input id="editName" type="text" placeholder="Nome do autor"></div>
+      <div class="field"><label>E-mail</label><input id="editEmail" type="email" placeholder="email@exemplo.com"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeEditModal()">Cancelar</button>
+      <button class="btn primary" id="editSaveBtn" onclick="saveEdit()">Salvar alterações</button>
+    </div>
+  </div>
+</div>
+
+<!-- CREATE AUTHOR MODAL -->
+<div class="modal-overlay" id="createModal">
+  <div class="modal" style="max-width:500px">
+    <div class="modal-head">
+      <div class="modal-icon" style="background:rgba(253,197,0,.1);border-color:rgba(253,197,0,.25);color:var(--gold-400)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="16" y1="11" x2="22" y2="11"/></svg>
+      </div>
+      <div>
+        <div class="modal-title">Novo Autor</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-3);letter-spacing:.08em;margin-top:2px">// CRIAR ACESSO</div>
+      </div>
+      <button class="modal-close" onclick="closeCreateModal()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px">
+        <div class="field" style="grid-column:1/-1"><label>Nome completo *</label><input id="crtName" type="text" placeholder="Ex: Bruno Mendes"></div>
+        <div class="field" style="grid-column:1/-1"><label>E-mail *</label><input id="crtEmail" type="email" placeholder="autor@escola.com.br"></div>
+        <div class="field" style="grid-column:1/-1">
+          <label>Senha <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text-3)">(deixe em branco para gerar automaticamente)</span></label>
+          <input id="crtPwd" type="text" placeholder="mínimo 8 caracteres">
+        </div>
+      </div>
+      <div style="border-top:1px solid var(--border);margin:4px 0 14px;padding-top:14px">
+        <div style="font-size:11px;font-weight:600;color:var(--text-2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px">Vincular a projeto (opcional)</div>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:10px">
+          <div class="field" style="margin:0">
+            <label>Projeto</label>
+            <select id="crtProject">
+              <option value="">— Não vincular agora —</option>
+            </select>
+          </div>
+          <div class="field" style="margin:0">
+            <label>Função</label>
+            <select id="crtRole">
+              <option value="Autor">Autor</option>
+              <option value="Coautor">Coautor</option>
+              <option value="Revisor">Revisor</option>
+              <option value="Ilustrador">Ilustrador</option>
+              <option value="Coordenador">Coordenador</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <!-- Credentials card (shown after creation) -->
+      <div id="crtCredentials" style="display:none;background:rgba(34,197,94,.06);border:1px solid rgba(34,197,94,.2);border-radius:8px;padding:14px">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#4ade80;letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px">// ACESSO CRIADO COM SUCESSO</div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px">
+            <span style="color:var(--text-3)">E-mail</span>
+            <span id="crtCredEmail" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-1)"></span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px">
+            <span style="color:var(--text-3)">Senha</span>
+            <span id="crtCredPwd" style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;color:var(--gold-400)"></span>
+          </div>
+          <button onclick="copyCredentials()" style="margin-top:6px;height:28px;background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.25);border-radius:6px;color:#4ade80;font-family:inherit;font-size:11px;cursor:pointer;transition:all .2s">Copiar credenciais</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot" id="crtFooter">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-3)">Dados enviados por e-mail</div>
+      <div style="display:flex;gap:8px">
+        <button class="btn" onclick="closeCreateModal()">Cancelar</button>
+        <button class="btn primary" id="crtSaveBtn" onclick="createAuthor()">Criar autor</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- AUTH OVERLAY -->
+<div id="authOverlay">
+  <div class="auth-box">
+    <div class="auth-header"><div class="auth-logo">Autoria<span>·</span>IA</div><div class="auth-sub">Acesse sua conta para continuar</div></div>
+    <div class="auth-tabs"><div class="auth-tab active" onclick="switchTab('login')">Entrar</div><div class="auth-tab" onclick="switchTab('register')">Cadastrar</div></div>
+    <form class="auth-form" id="loginForm" onsubmit="doLogin(event)">
+      <div class="auth-field"><label>E-mail</label><input type="email" id="loginEmail" required autocomplete="username"></div>
+      <div class="auth-field"><label>Senha</label><input type="password" id="loginPwd" required autocomplete="current-password"></div>
+      <div class="auth-error" id="loginErr"></div>
+      <button class="auth-btn" type="submit">Entrar</button>
+    </form>
+    <form class="auth-form hidden" id="registerForm" onsubmit="doRegister(event)">
+      <div class="auth-field"><label>Nome</label><input type="text" id="regName" required></div>
+      <div class="auth-field"><label>E-mail</label><input type="email" id="regEmail" required autocomplete="username"></div>
+      <div class="auth-field"><label>Senha</label><input type="password" id="regPwd" required autocomplete="new-password"></div>
+      <div class="auth-error" id="regErr"></div>
+      <button class="auth-btn" type="submit">Cadastrar</button>
+    </form>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const API_BASE = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+  ? `http://${window.location.hostname}:3002` : '';
+
+let _token = localStorage.getItem('autoria_token');
+let _authors = [];
+let _selectedId = null;
+let _selectedDetail = null;
+let _myProjects = [];
+
+// ── Auth ──
+function showAuth() { document.getElementById('authOverlay').classList.remove('hidden'); }
+function hideAuth() { document.getElementById('authOverlay').classList.add('hidden'); }
+function switchTab(t) {
+  document.querySelectorAll('.auth-tab').forEach((el,i)=>el.classList.toggle('active',(i===0&&t==='login')||(i===1&&t==='register')));
+  document.getElementById('loginForm').classList.toggle('hidden',t!=='login');
+  document.getElementById('registerForm').classList.toggle('hidden',t!=='register');
+}
+async function tryRefresh() {
+  try {
+    const r = await fetch(API_BASE+'/api/auth/refresh',{method:'POST',credentials:'include'});
+    if (!r.ok) return false;
+    const d = await r.json();
+    _token = d.accessToken; localStorage.setItem('autoria_token',_token); return true;
+  } catch { return false; }
+}
+async function doLogin(e) {
+  e.preventDefault(); const btn=e.target.querySelector('button'); btn.disabled=true;
+  document.getElementById('loginErr').textContent='';
+  try {
+    const d = await apiReq('POST','/api/auth/login',{email:document.getElementById('loginEmail').value,password:document.getElementById('loginPwd').value});
+    _token=d.accessToken; localStorage.setItem('autoria_token',_token); hideAuth(); boot();
+  } catch(err){document.getElementById('loginErr').textContent=err.message;}
+  finally{btn.disabled=false;}
+}
+async function doRegister(e) {
+  e.preventDefault(); const btn=e.target.querySelector('button'); btn.disabled=true;
+  document.getElementById('regErr').textContent='';
+  try {
+    const d = await apiReq('POST','/api/auth/register',{name:document.getElementById('regName').value,email:document.getElementById('regEmail').value,password:document.getElementById('regPwd').value});
+    _token=d.accessToken; localStorage.setItem('autoria_token',_token); hideAuth(); boot();
+  } catch(err){document.getElementById('regErr').textContent=err.message;}
+  finally{btn.disabled=false;}
+}
+async function doLogout() {
+  await fetch(API_BASE+'/api/auth/logout',{method:'POST',credentials:'include'}).catch(()=>{});
+  localStorage.removeItem('autoria_token'); _token=null; showAuth();
+}
+async function apiReq(method, path, body) {
+  const hdrs = { 'Authorization': 'Bearer '+_token };
+  if (body) hdrs['Content-Type']='application/json';
+  let res = await fetch(API_BASE+path,{method,headers:hdrs,credentials:'include',body:body?JSON.stringify(body):undefined});
+  if (res.status===401) {
+    const ok=await tryRefresh(); if (!ok){showAuth();throw new Error('Sessão expirada');}
+    hdrs['Authorization']='Bearer '+_token;
+    res = await fetch(API_BASE+path,{method,headers:hdrs,credentials:'include',body:body?JSON.stringify(body):undefined});
+  }
+  if (!res.ok) { const d=await res.json().catch(()=>({})); throw new Error(d.error||res.status); }
+  return res.json();
+}
+
+// ── Toast ──
+let _tt;
+function toast(msg,dur=3500){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(_tt);_tt=setTimeout(()=>el.classList.remove('show'),dur);}
+
+// ── Helpers ──
+function escHtml(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+const AVATAR_COLORS = [
+  ['#3a7bc8','#00296b'],['#7c3aed','#4c1d95'],['#d97706','#92400e'],
+  ['#059669','#064e3b'],['#db2777','#831843'],['#0891b2','#164e63'],
+];
+function avatarColor(name) {
+  const idx = (name||'?').charCodeAt(0) % AVATAR_COLORS.length;
+  return AVATAR_COLORS[idx];
+}
+function initials(name) {
+  return (name||'?').split(' ').slice(0,2).map(w=>w[0]?.toUpperCase()||'').join('');
+}
+
+function roleBadge(role) {
+  const safe = (role||'Autor').replace(/\s/g,'');
+  return `<span class="role-badge role-${safe}">${escHtml(role||'Autor')}</span>`;
+}
+
+// ── Author list ──
+function renderAuthorList(authors) {
+  const list = document.getElementById('authorList');
+  if (!authors.length) {
+    list.innerHTML = `<div style="padding:24px 16px;text-align:center;color:var(--text-3);font-size:12px">Nenhum autor encontrado.<br>Adicione autores em Projetos.</div>`;
+    return;
+  }
+  list.innerHTML = authors.map(a => {
+    const [fg, bg] = avatarColor(a.name);
+    const active = a.id === _selectedId ? 'active' : '';
+    return `<div class="author-item ${active}" onclick="selectAuthor('${a.id}')">
+      <div class="a-avatar" style="background:linear-gradient(135deg,${fg},${bg})">${initials(a.name)}</div>
+      <div class="a-info">
+        <div class="a-name">${escHtml(a.name)}</div>
+        <div class="a-email">${escHtml(a.email)}</div>
+      </div>
+      <div class="a-proj-badge">${a.project_count}</div>
+    </div>`;
+  }).join('');
+}
+
+function filterAuthors() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const filtered = _authors.filter(a =>
+    a.name.toLowerCase().includes(q) || a.email.toLowerCase().includes(q)
+  );
+  document.getElementById('authorCount').textContent =
+    `${filtered.length} de ${_authors.length} autor${_authors.length!==1?'es':''}`;
+  renderAuthorList(filtered);
+}
+
+// ── Select author ──
+async function selectAuthor(userId) {
+  _selectedId = userId;
+  filterAuthors(); // refresh active state
+
+  const right = document.getElementById('panelRight');
+  right.innerHTML = `<div class="empty-detail"><div class="spin"></div></div>`;
+
+  try {
+    _selectedDetail = await apiReq('GET', `/api/admin/authors/${userId}`);
+    renderDetail(_selectedDetail);
+  } catch(err) {
+    right.innerHTML = `<div class="empty-detail"><div class="empty-title" style="color:var(--red)">${escHtml(err.message)}</div></div>`;
+  }
+}
+
+// ── Render detail panel ──
+function renderDetail(d) {
+  const [fg, bg] = avatarColor(d.name);
+  const joined = new Date(d.created_at).toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric'});
+  const stats = d.stats || { total:0, delivered:0, overdue:0 };
+  const pending = stats.total - stats.delivered;
+
+  const projRows = d.projects.map(p => {
+    const discs = Array.isArray(p.disciplines) ? p.disciplines.join(', ') : '';
+    return `<div class="proj-row">
+      <div style="flex:1;min-width:0">
+        <div class="proj-name">${escHtml(p.project_name)}</div>
+        ${discs ? `<div class="proj-disc">${escHtml(discs)}</div>` : ''}
+      </div>
+      ${roleBadge(p.role)}
+      <button class="btn-remove-proj" title="Remover do projeto" onclick="removeFromProject('${d.id}','${p.project_id}','${escHtml(p.project_name)}')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>`;
+  }).join('') || `<div style="padding:16px 18px;font-size:12px;color:var(--text-3)">Nenhum projeto vinculado.</div>`;
+
+  // Build project options for "add" (exclude already linked)
+  const linkedIds = new Set(d.projects.map(p => p.project_id));
+  const available = _myProjects.filter(p => !linkedIds.has(p.id));
+  const projOptions = available.length
+    ? available.map(p => `<option value="${p.id}">${escHtml(p.name)}</option>`).join('')
+    : `<option value="" disabled>Todos os projetos já vinculados</option>`;
+
+  document.getElementById('panelRight').innerHTML = `
+    <div class="detail-wrap">
+      <!-- Header -->
+      <div class="detail-header">
+        <div class="detail-avatar" style="background:linear-gradient(135deg,${fg},${bg})">${initials(d.name)}</div>
+        <div style="flex:1;min-width:0">
+          <div class="detail-name">${escHtml(d.name)}</div>
+          <div class="detail-email">${escHtml(d.email)}</div>
+          <div class="detail-joined">// MEMBRO DESDE ${joined.toUpperCase()}</div>
+        </div>
+        <button class="btn-edit-profile" onclick="openEditModal()">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          Editar perfil
+        </button>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-row">
+        <div class="stat-card blue"><div class="stat-num">${stats.total}</div><div class="stat-label">Capítulos totais</div></div>
+        <div class="stat-card green"><div class="stat-num">${stats.delivered}</div><div class="stat-label">Entregues</div></div>
+        <div class="stat-card"><div class="stat-num" style="color:var(--text-1)">${pending}</div><div class="stat-label">Pendentes</div></div>
+        <div class="stat-card red"><div class="stat-num">${stats.overdue}</div><div class="stat-label">Atrasados</div></div>
+      </div>
+
+      <!-- Projects -->
+      <div class="section-card">
+        <div class="sc-head">
+          <div class="sc-title">Projetos vinculados</div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-3)">${d.projects.length} projeto${d.projects.length!==1?'s':''}</div>
+        </div>
+        <div class="sc-body">
+          ${projRows}
+          <div class="add-proj-form">
+            <select id="addProjSelect" ${!available.length?'disabled':''}>
+              ${available.length ? '<option value="">Selecione um projeto…</option>' : ''}
+              ${projOptions}
+            </select>
+            <select class="role-select" id="addRoleSelect">
+              <option value="Autor">Autor</option>
+              <option value="Coautor">Coautor</option>
+              <option value="Revisor">Revisor</option>
+              <option value="Ilustrador">Ilustrador</option>
+              <option value="Coordenador">Coordenador</option>
+            </select>
+            <button class="btn-add-proj" onclick="addToProject()" ${!available.length?'disabled':''}>+ Adicionar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="action-zone">
+        <div class="action-zone-title">Ações</div>
+        <button class="btn-impersonate" onclick="impersonate()">
+          <div class="imp-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/><path d="M16 3.13a4 4 0 0 1 0 7.75" opacity=".5"/></svg>
+          </div>
+          <div class="imp-text">
+            <div class="imp-label">Acessar como ${escHtml(d.name)}</div>
+            <div class="imp-sub">Você verá o sistema com a visão deste autor. Pode voltar a qualquer momento.</div>
+          </div>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:.5"><path d="M5 12h14"/><polyline points="12 5 19 12 12 19"/></svg>
+        </button>
+        <button class="btn-delete-author" onclick="deleteAuthor()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+          Remover ${escHtml(d.name)} de todos os meus projetos
+        </button>
+      </div>
+    </div>`;
+}
+
+// ── Create author modal ──
+function openCreateModal() {
+  document.getElementById('crtName').value  = '';
+  document.getElementById('crtEmail').value = '';
+  document.getElementById('crtPwd').value   = '';
+  document.getElementById('crtRole').value  = 'Autor';
+  document.getElementById('crtCredentials').style.display = 'none';
+  document.getElementById('crtFooter').style.display      = 'flex';
+  document.getElementById('crtSaveBtn').style.display     = '';
+
+  // Populate project select
+  const sel = document.getElementById('crtProject');
+  sel.innerHTML = '<option value="">— Não vincular agora —</option>' +
+    _myProjects.map(p => `<option value="${p.id}">${escHtml(p.name)}</option>`).join('');
+
+  document.getElementById('createModal').classList.add('open');
+  document.getElementById('crtName').focus();
+}
+
+function closeCreateModal() {
+  document.getElementById('createModal').classList.remove('open');
+}
+
+let _lastCreatedCredentials = null;
+
+async function createAuthor() {
+  const name       = document.getElementById('crtName').value.trim();
+  const email      = document.getElementById('crtEmail').value.trim();
+  const password   = document.getElementById('crtPwd').value.trim() || undefined;
+  const project_id = document.getElementById('crtProject').value || undefined;
+  const role       = document.getElementById('crtRole').value;
+
+  if (!name)  { toast('Informe o nome do autor.');   document.getElementById('crtName').focus();  return; }
+  if (!email) { toast('Informe o e-mail do autor.'); document.getElementById('crtEmail').focus(); return; }
+
+  const btn = document.getElementById('crtSaveBtn');
+  btn.disabled = true; btn.textContent = 'Criando…';
+
+  try {
+    const body = { name, email, role };
+    if (password)   body.password   = password;
+    if (project_id) body.project_id = project_id;
+
+    const result = await apiReq('POST', '/api/admin/authors', body);
+
+    // Add to local list and refresh
+    const existing = _authors.find(a => a.id === result.id);
+    if (!existing) {
+      _authors.push(result);
+      _authors.sort((a,b) => a.name.localeCompare(b.name));
+    } else {
+      Object.assign(existing, result);
+    }
+    filterAuthors();
+
+    document.getElementById('authorCount').textContent =
+      `${_authors.length} autor${_authors.length !== 1 ? 'es' : ''}`;
+
+    if (result.isNew && result.tempPassword) {
+      // Show credentials card
+      _lastCreatedCredentials = { email: result.email, pwd: result.tempPassword };
+      document.getElementById('crtCredEmail').textContent = result.email;
+      document.getElementById('crtCredPwd').textContent   = result.tempPassword;
+      document.getElementById('crtCredentials').style.display = 'block';
+      document.getElementById('crtFooter').style.display      = 'none';
+      document.getElementById('crtSaveBtn').style.display     = 'none';
+      toast(`Autor ${result.name} criado com sucesso!`);
+    } else {
+      toast(result.isNew ? `Autor ${result.name} criado.` : `${result.name} já existia — vínculo atualizado.`);
+      closeCreateModal();
+    }
+
+    // Select the new author in the detail panel
+    await selectAuthor(result.id);
+  } catch(err) {
+    toast('Erro: ' + err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Criar autor';
+  }
+}
+
+function copyCredentials() {
+  if (!_lastCreatedCredentials) return;
+  const text = `E-mail: ${_lastCreatedCredentials.email}\nSenha: ${_lastCreatedCredentials.pwd}`;
+  navigator.clipboard.writeText(text).then(() => toast('Credenciais copiadas!'));
+}
+
+// ── Edit modal ──
+function openEditModal() {
+  if (!_selectedDetail) return;
+  document.getElementById('editName').value  = _selectedDetail.name;
+  document.getElementById('editEmail').value = _selectedDetail.email;
+  document.getElementById('editModal').classList.add('open');
+  document.getElementById('editName').focus();
+}
+function closeEditModal() { document.getElementById('editModal').classList.remove('open'); }
+async function saveEdit() {
+  const name  = document.getElementById('editName').value.trim();
+  const email = document.getElementById('editEmail').value.trim();
+  if (!name || !email) { toast('Preencha nome e e-mail.'); return; }
+
+  const btn = document.getElementById('editSaveBtn');
+  btn.disabled = true; btn.textContent = 'Salvando…';
+  try {
+    const updated = await apiReq('PUT', `/api/admin/authors/${_selectedDetail.id}`, { name, email });
+    // Update local state
+    _selectedDetail.name  = updated.name;
+    _selectedDetail.email = updated.email;
+    const a = _authors.find(x => x.id === _selectedDetail.id);
+    if (a) { a.name = updated.name; a.email = updated.email; }
+    closeEditModal();
+    filterAuthors();
+    renderDetail(_selectedDetail);
+    toast('Perfil atualizado.');
+  } catch(err) {
+    toast('Erro: ' + err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Salvar alterações';
+  }
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeEditModal();
+});
+
+// ── Add to project ──
+async function addToProject() {
+  const projId = document.getElementById('addProjSelect')?.value;
+  const role   = document.getElementById('addRoleSelect')?.value || 'Autor';
+  if (!projId) { toast('Selecione um projeto.'); return; }
+
+  try {
+    await apiReq('POST', `/api/admin/authors/${_selectedDetail.id}/projects`, { project_id: projId, role });
+    _selectedDetail = await apiReq('GET', `/api/admin/authors/${_selectedDetail.id}`);
+    renderDetail(_selectedDetail);
+    // Update project count in list
+    const a = _authors.find(x => x.id === _selectedDetail.id);
+    if (a) { a.project_count = _selectedDetail.projects.length; filterAuthors(); }
+    toast('Autor adicionado ao projeto.');
+  } catch(err) {
+    toast('Erro: ' + err.message);
+  }
+}
+
+// ── Remove from project ──
+async function removeFromProject(userId, projectId, projectName) {
+  if (!confirm(`Remover ${_selectedDetail.name} do projeto "${projectName}"?`)) return;
+  try {
+    await apiReq('DELETE', `/api/admin/authors/${userId}/projects/${projectId}`);
+    _selectedDetail = await apiReq('GET', `/api/admin/authors/${userId}`);
+    renderDetail(_selectedDetail);
+    const a = _authors.find(x => x.id === userId);
+    if (a) { a.project_count = _selectedDetail.projects.length; filterAuthors(); }
+    toast('Vínculo removido.');
+  } catch(err) {
+    toast('Erro: ' + err.message);
+  }
+}
+
+// ── Delete author ──
+async function deleteAuthor() {
+  if (!_selectedDetail) return;
+  const name = _selectedDetail.name;
+  if (!confirm(`Remover ${name} de todos os seus projetos? Os capítulos atribuídos serão mantidos.`)) return;
+  try {
+    await apiReq('DELETE', `/api/admin/authors/${_selectedDetail.id}`);
+    _authors = _authors.filter(a => a.id !== _selectedDetail.id);
+    _selectedDetail = null;
+    _selectedId = null;
+    filterAuthors();
+    document.getElementById('panelRight').innerHTML = `
+      <div class="empty-detail">
+        <div class="empty-icon" style="border-color:rgba(74,222,128,.2)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="1.5"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <div class="empty-title">${escHtml(name)} removido</div>
+      </div>`;
+    toast(`${name} removido de todos os projetos.`);
+  } catch(err) {
+    toast('Erro: ' + err.message);
+  }
+}
+
+// ── Impersonate ──
+async function impersonate() {
+  if (!_selectedDetail) return;
+  const name = _selectedDetail.name;
+  if (!confirm(`Você vai acessar o sistema como ${name}.\n\nUm banner "Voltar para admin" aparecerá na tela. Deseja continuar?`)) return;
+
+  try {
+    const { accessToken, user } = await apiReq('POST', `/api/admin/impersonate/${_selectedDetail.id}`);
+
+    // Save admin session
+    localStorage.setItem('autoria_admin_token', _token);
+    try {
+      const p = JSON.parse(atob(_token.split('.')[1]));
+      localStorage.setItem('autoria_admin_name', p.email.split('@')[0]);
+    } catch {}
+    localStorage.setItem('autoria_impersonating_name', name);
+
+    // Switch to author session — clear any cached doc from admin
+    localStorage.removeItem('autoria_doc_id');
+    localStorage.setItem('autoria_token', accessToken);
+
+    toast(`Acessando como ${name}…`);
+    setTimeout(() => { location.href = 'autoria-home.html'; }, 800);
+  } catch(err) {
+    toast('Erro: ' + err.message);
+  }
+}
+
+// ── Load data ──
+async function loadData() {
+  try {
+    [_authors, _myProjects] = await Promise.all([
+      apiReq('GET', '/api/admin/authors'),
+      apiReq('GET', '/api/projects'),
+    ]);
+    document.getElementById('authorCount').textContent =
+      `${_authors.length} autor${_authors.length!==1?'es':''}`;
+    filterAuthors();
+    if (!_authors.length) {
+      document.getElementById('panelRight').innerHTML = `
+        <div class="empty-detail">
+          <div class="empty-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:.35"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/></svg></div>
+          <div class="empty-title">Nenhum autor encontrado</div>
+          <div style="font-size:12px;color:var(--text-3);max-width:280px;line-height:1.6">
+            Adicione autores aos seus projetos na área <a href="projetos.html" style="color:var(--navy-300)">Projetos</a>.
+          </div>
+        </div>`;
+    }
+  } catch(err) {
+    toast('Erro ao carregar: ' + err.message);
+  }
+}
+
+// ── Boot ──
+async function boot() {
+  if (!_token) {
+    const ok = await tryRefresh(); if (!ok) { showAuth(); return; }
+  }
+  try {
+    try { const p=JSON.parse(atob(_token.split('.')[1])); document.getElementById('userLabel').textContent=(p.email||'').split('@')[0]; } catch {}
+    hideAuth();
+    await loadData();
+  } catch { showAuth(); }
+}
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Autoria IA — Biblioteca</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-0:#05060a; --bg-1:#0a0d14; --bg-2:#10141e;
+    --navy-900:#00296b; --navy-700:#003f88; --navy-500:#00509d; --navy-300:#3a7bc8;
+    --gold-500:#fdc500; --gold-400:#ffd500;
+    --text-0:#f5f6f8; --text-1:#c8ccd6; --text-2:#848a98; --text-3:#4a5060;
+    --border:rgba(255,255,255,.08); --border-strong:rgba(255,255,255,.14);
+    --glass:rgba(255,255,255,.03); --glass-hover:rgba(255,255,255,.06);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg-0);color:var(--text-0);font-family:'Inter',sans-serif;font-size:14px;overflow:hidden;-webkit-font-smoothing:antialiased}
+
+  .starfield{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+  .stars{position:absolute;inset:-20%;background-image:radial-gradient(1px 1px at 20% 30%,rgba(255,255,255,.5),transparent),radial-gradient(1px 1px at 70% 20%,rgba(255,255,255,.4),transparent),radial-gradient(1px 1px at 85% 55%,rgba(255,255,255,.5),transparent);background-size:700px 700px;animation:drift 160s linear infinite}
+  @keyframes drift{to{transform:translate(-400px,-200px)}}
+  .nebula{position:absolute;border-radius:50%;filter:blur(120px);opacity:.15;pointer-events:none}
+  .nebula.n1{top:-200px;left:-200px;width:600px;height:600px;background:radial-gradient(circle,#00509d,transparent 60%)}
+  .nebula.n2{bottom:-300px;right:-200px;width:700px;height:700px;background:radial-gradient(circle,#00296b,transparent 60%)}
+
+  .app{position:relative;z-index:1;display:grid;grid-template-columns:auto 1fr;height:100vh}
+
+  /* sidebar */
+  .sidebar{width:72px;height:100vh;background:rgba(10,13,20,.65);backdrop-filter:blur(20px);border-right:1px solid var(--border);display:flex;flex-direction:column;transition:width .35s cubic-bezier(.4,0,.2,1);overflow:hidden}
+  .sidebar.expanded{width:260px}
+  .sidebar-header{padding:22px 20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border);min-height:72px}
+  .logo-mark{width:36px;height:36px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+  .logo-mark img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 8px rgba(253,197,0,.35))}
+  .logo-text{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:15px;letter-spacing:.02em;white-space:nowrap;opacity:0;transition:opacity .2s}
+  .logo-text span{color:var(--gold-500)}
+  .sidebar.expanded .logo-text{opacity:1}
+  .collapse-btn{margin-left:auto;width:28px;height:28px;border-radius:6px;background:transparent;border:1px solid var(--border);color:var(--text-2);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;transform:rotate(180deg)}
+  .sidebar.expanded .collapse-btn{transform:rotate(0deg)}
+  .collapse-btn:hover{background:var(--glass);color:var(--text-0)}
+  .sidebar-section{padding:12px 8px;border-bottom:1px solid var(--border)}
+  .sidebar-label{padding:4px 12px 8px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text-3);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;opacity:0;transition:opacity .2s}
+  .sidebar.expanded .sidebar-label{opacity:1}
+  .nav-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;color:var(--text-2);cursor:pointer;transition:all .2s;white-space:nowrap;text-decoration:none;border:none;background:transparent;width:100%}
+  .nav-item:hover{background:var(--glass-hover);color:var(--text-0)}
+  .nav-item.active{background:linear-gradient(135deg,rgba(0,80,157,.2),rgba(0,40,107,.1));color:var(--gold-500);border:1px solid rgba(0,80,157,.2)}
+  .nav-item .icon{width:48px;height:24px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-left:-4px}
+  .nav-item .label{font-size:13px;font-weight:500;opacity:0;transition:opacity .2s}
+  .sidebar.expanded .nav-item .label{opacity:1}
+
+  /* main */
+  .main{display:flex;flex-direction:column;overflow:hidden}
+  .topbar{height:60px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:16px;padding:0 24px;background:rgba(10,13,20,.4);backdrop-filter:blur(12px);flex-shrink:0}
+  .crumb{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-2);display:flex;align-items:center;gap:6px}
+  .crumb a{color:var(--text-2);text-decoration:none;transition:color .2s}
+  .crumb a:hover{color:var(--gold-500)}
+  .crumb .sep{color:var(--text-3)}
+  .crumb .current{color:var(--text-0)}
+  .topbar-title{font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:500;margin-left:auto}
+  .user-btn{height:34px;padding:0 12px;background:var(--glass);border:1px solid var(--border);border-radius:8px;color:var(--text-1);cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-family:inherit;font-size:12px;font-weight:500;transition:all .2s}
+  .user-btn:hover{background:var(--glass-hover);color:var(--gold-500)}
+
+  /* content */
+  .content{flex:1;overflow-y:auto;padding:32px}
+  .content::-webkit-scrollbar{width:4px}
+  .content::-webkit-scrollbar-thumb{background:rgba(255,255,255,.06)}
+
+  /* filters */
+  .filters{display:flex;align-items:center;gap:12px;margin-bottom:24px;flex-wrap:wrap}
+  .search-wrap{position:relative;flex:1;min-width:200px;max-width:360px}
+  .search-wrap svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-3)}
+  .search-input{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--border-strong);border-radius:8px;padding:9px 12px 9px 36px;color:var(--text-0);font-family:inherit;font-size:13px;outline:none;transition:border-color .2s}
+  .search-input:focus{border-color:var(--navy-300)}
+  .filter-select{background:rgba(255,255,255,.05);border:1px solid var(--border-strong);border-radius:8px;padding:9px 12px;color:var(--text-1);font-family:inherit;font-size:12px;outline:none;cursor:pointer}
+  .filter-select option{background:#10141e}
+  .count-badge{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-3);margin-left:auto}
+
+  /* grid */
+  .lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+  .lib-card{background:linear-gradient(160deg,rgba(16,20,30,.9),rgba(10,13,20,.9));border:1px solid var(--border);border-radius:12px;overflow:hidden;transition:all .25s;display:flex;flex-direction:column}
+  .lib-card:hover{border-color:var(--border-strong);transform:translateY(-2px);box-shadow:0 12px 40px rgba(0,0,0,.4)}
+  .card-thumb{height:120px;background:linear-gradient(135deg,rgba(0,80,157,.15),rgba(0,40,107,.08));display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--border);position:relative}
+  .card-thumb svg{opacity:.2}
+  .card-version{position:absolute;top:8px;right:8px;background:rgba(253,197,0,.15);border:1px solid rgba(253,197,0,.3);border-radius:4px;padding:2px 8px;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--gold-400);letter-spacing:.06em}
+  .card-body{padding:16px;flex:1;display:flex;flex-direction:column;gap:8px}
+  .card-name{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--gold-400);word-break:break-all}
+  .card-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+  .meta-chip{padding:2px 8px;border-radius:4px;font-size:11px;font-weight:500}
+  .chip-stage{background:rgba(0,80,157,.2);color:#5ba4f5;border:1px solid rgba(0,80,157,.3)}
+  .chip-year{background:rgba(124,58,237,.12);color:#a78bfa;border:1px solid rgba(124,58,237,.2)}
+  .chip-disc{background:rgba(255,255,255,.04);color:var(--text-2);border:1px solid var(--border)}
+  .card-date{font-size:11px;color:var(--text-3);margin-top:auto;padding-top:8px;border-top:1px solid var(--border)}
+  .card-actions{padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:8px}
+  .btn-dl{flex:1;height:32px;background:linear-gradient(135deg,rgba(253,197,0,.15),rgba(253,197,0,.05));border:1px solid rgba(253,197,0,.3);border-radius:6px;color:var(--gold-400);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;transition:all .2s}
+  .btn-dl:hover{background:linear-gradient(135deg,rgba(253,197,0,.25),rgba(253,197,0,.1));color:var(--gold-500)}
+  .btn-del{width:32px;height:32px;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--text-3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0}
+  .btn-del:hover{border-color:rgba(255,107,107,.4);color:#ff6b6b;background:rgba(255,107,107,.06)}
+
+  /* empty */
+  .empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:80px 24px;color:var(--text-3);text-align:center}
+  .empty-icon{width:64px;height:64px;border-radius:16px;background:rgba(255,255,255,.03);border:1px solid var(--border);display:flex;align-items:center;justify-content:center}
+  .empty-title{font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:500;color:var(--text-2)}
+  .empty-sub{font-size:12px;max-width:300px;line-height:1.6}
+
+  /* toast */
+  #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:rgba(16,20,30,.98);border:1px solid var(--border-strong);border-radius:8px;padding:10px 20px;font-size:12px;color:var(--text-1);z-index:9999;transition:transform .3s;pointer-events:none;white-space:nowrap}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+
+  /* auth overlay */
+  #authOverlay{position:fixed;inset:0;z-index:2000;background:rgba(5,6,10,.92);backdrop-filter:blur(24px);display:flex;align-items:center;justify-content:center}
+  #authOverlay.hidden{display:none}
+  .auth-box{width:100%;max-width:400px;background:var(--bg-2);border:1px solid var(--border-strong);border-radius:16px;overflow:hidden;box-shadow:0 40px 80px rgba(0,0,0,.7)}
+  .auth-header{padding:32px 32px 24px;text-align:center}
+  .auth-logo{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px;margin-bottom:4px}
+  .auth-logo span{color:var(--gold-500)}
+  .auth-sub{font-size:12px;color:var(--text-2)}
+  .auth-tabs{display:flex;border-bottom:1px solid var(--border);margin:0 32px}
+  .auth-tab{flex:1;padding:10px;text-align:center;font-size:13px;font-weight:500;cursor:pointer;color:var(--text-2);border-bottom:2px solid transparent;transition:all .2s}
+  .auth-tab.active{color:var(--gold-500);border-bottom-color:var(--gold-500)}
+  .auth-form{padding:28px 32px 32px;display:flex;flex-direction:column;gap:14px}
+  .auth-form.hidden{display:none}
+  .auth-field{display:flex;flex-direction:column;gap:6px}
+  .auth-field label{font-size:11px;color:var(--text-2);font-weight:500;text-transform:uppercase;letter-spacing:.06em}
+  .auth-field input{background:rgba(255,255,255,.05);border:1px solid var(--border-strong);border-radius:8px;padding:10px 14px;color:var(--text-0);font-family:inherit;font-size:13px;outline:none;transition:border-color .2s}
+  .auth-field input:focus{border-color:var(--navy-300)}
+  .auth-btn{margin-top:4px;padding:12px;background:linear-gradient(135deg,var(--navy-500),var(--navy-700));border:1px solid var(--navy-300);border-radius:8px;color:var(--text-0);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s}
+  .auth-btn:hover{background:linear-gradient(135deg,var(--navy-700),var(--navy-900))}
+  .auth-btn:disabled{opacity:.5;cursor:not-allowed}
+  .auth-error{font-size:12px;color:#ff8a8a;text-align:center;min-height:16px}
+</style>
+</head>
+<body>
+
+<div class="starfield">
+  <div class="nebula n1"></div>
+  <div class="nebula n2"></div>
+  <div class="stars"></div>
+</div>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-mark"><img src="assets/logo-ec.png" alt="Logo EC"></div>
+      <div class="logo-text">Autoria<span>·</span>IA</div>
+      <button class="collapse-btn" onclick="document.getElementById('sidebar').classList.toggle('expanded')" title="Expandir menu">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">Navegação</div>
+      <a class="nav-item" href="app.html"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg></span><span class="label">Dashboard</span></a>
+      <a class="nav-item" href="projetos.html"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span><span class="label">Projetos</span></a>
+      <a class="nav-item" href="autores-admin.html"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0-3-3.85"/></svg></span><span class="label">Autores</span></a>
+      <a class="nav-item" href="autoria.html"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></span><span class="label">Autoria</span></a>
+      <a class="nav-item active" href="biblioteca.html"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="label">Biblioteca</span></a>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb"><a href="app.html">Estação</a><span class="sep">/</span><span class="current">Biblioteca</span></div>
+      <div class="topbar-title">Biblioteca de Exportações</div>
+      <button class="user-btn" id="userBtn" onclick="doLogout()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg><span id="userLabel">–</span></button>
+    </header>
+
+    <div class="content" id="content">
+      <div class="filters">
+        <div class="search-wrap">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input class="search-input" id="searchInput" type="text" placeholder="Buscar por nome, disciplina…" oninput="renderList()">
+        </div>
+        <select class="filter-select" id="filterStage" onchange="renderList()">
+          <option value="">Todas as etapas</option>
+          <option value="F1">F1</option>
+          <option value="F2">F2</option>
+          <option value="EM">EM</option>
+          <option value="EI">EI</option>
+        </select>
+        <div class="count-badge" id="countBadge">—</div>
+      </div>
+      <div class="lib-grid" id="libGrid"></div>
+    </div>
+  </main>
+</div>
+
+<!-- AUTH OVERLAY -->
+<div id="authOverlay">
+  <div class="auth-box">
+    <div class="auth-header">
+      <div class="auth-logo">Autoria<span>·</span>IA</div>
+      <div class="auth-sub">Acesse sua conta para continuar</div>
+    </div>
+    <div class="auth-tabs">
+      <div class="auth-tab active" onclick="switchTab('login')">Entrar</div>
+      <div class="auth-tab" onclick="switchTab('register')">Cadastrar</div>
+    </div>
+    <form class="auth-form" id="loginForm" onsubmit="doLogin(event)">
+      <div class="auth-field"><label>E-mail</label><input type="email" id="loginEmail" required autocomplete="username"></div>
+      <div class="auth-field"><label>Senha</label><input type="password" id="loginPwd" required autocomplete="current-password"></div>
+      <div class="auth-error" id="loginErr"></div>
+      <button class="auth-btn" type="submit">Entrar</button>
+    </form>
+    <form class="auth-form hidden" id="registerForm" onsubmit="doRegister(event)">
+      <div class="auth-field"><label>Nome</label><input type="text" id="regName" required></div>
+      <div class="auth-field"><label>E-mail</label><input type="email" id="regEmail" required autocomplete="username"></div>
+      <div class="auth-field"><label>Senha</label><input type="password" id="regPwd" required autocomplete="new-password"></div>
+      <div class="auth-error" id="regErr"></div>
+      <button class="auth-btn" type="submit">Cadastrar</button>
+    </form>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const API_BASE = 'http://localhost:3002';
+let _token = localStorage.getItem('autoria_token');
+let _exports = [];
+
+// ---- Auth helpers ----
+function showAuth() { document.getElementById('authOverlay').classList.remove('hidden'); }
+function hideAuth() { document.getElementById('authOverlay').classList.add('hidden'); }
+function switchTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach((t,i) => t.classList.toggle('active', (i===0&&tab==='login')||(i===1&&tab==='register')));
+  document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
+  document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
+}
+async function tryRefresh() {
+  try {
+    const r = await fetch(API_BASE + '/api/auth/refresh', { method: 'POST', credentials: 'include' });
+    if (!r.ok) return false;
+    const d = await r.json();
+    _token = d.accessToken;
+    localStorage.setItem('autoria_token', _token);
+    return true;
+  } catch { return false; }
+}
+async function doLogin(e) {
+  e.preventDefault();
+  const btn = e.target.querySelector('button'); btn.disabled = true;
+  document.getElementById('loginErr').textContent = '';
+  try {
+    const r = await fetch(API_BASE + '/api/auth/login', { method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ email: document.getElementById('loginEmail').value, password: document.getElementById('loginPwd').value }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Erro');
+    _token = d.accessToken; localStorage.setItem('autoria_token', _token);
+    hideAuth(); loadLibrary();
+  } catch(err) { document.getElementById('loginErr').textContent = err.message; }
+  finally { btn.disabled = false; }
+}
+async function doRegister(e) {
+  e.preventDefault();
+  const btn = e.target.querySelector('button'); btn.disabled = true;
+  document.getElementById('regErr').textContent = '';
+  try {
+    const r = await fetch(API_BASE + '/api/auth/register', { method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name: document.getElementById('regName').value, email: document.getElementById('regEmail').value, password: document.getElementById('regPwd').value }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Erro');
+    _token = d.accessToken; localStorage.setItem('autoria_token', _token);
+    hideAuth(); loadLibrary();
+  } catch(err) { document.getElementById('regErr').textContent = err.message; }
+  finally { btn.disabled = false; }
+}
+async function doLogout() {
+  await fetch(API_BASE + '/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
+  localStorage.removeItem('autoria_token'); _token = null;
+  showAuth();
+}
+async function apiReq(method, path, body) {
+  let res = await fetch(API_BASE + path, {
+    method, credentials: 'include',
+    headers: { 'Authorization': 'Bearer ' + _token, ...(body ? {'Content-Type':'application/json'} : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (res.status === 401) {
+    const ok = await tryRefresh();
+    if (!ok) { showAuth(); throw new Error('Sessão expirada'); }
+    res = await fetch(API_BASE + path, {
+      method, credentials: 'include',
+      headers: { 'Authorization': 'Bearer ' + _token, ...(body ? {'Content-Type':'application/json'} : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  }
+  if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error || res.status); }
+  return res.json();
+}
+
+// ---- Toast ----
+let _toastTimer;
+function toast(msg, dur = 3500) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => el.classList.remove('show'), dur);
+}
+
+// ---- Library ----
+async function loadLibrary() {
+  try {
+    _exports = await apiReq('GET', '/api/library');
+    renderList();
+  } catch(err) {
+    toast('Erro ao carregar biblioteca: ' + err.message);
+  }
+}
+
+function renderList() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const stage = document.getElementById('filterStage').value;
+  const grid = document.getElementById('libGrid');
+
+  const filtered = _exports.filter(e => {
+    if (stage && e.school_stage !== stage) return false;
+    if (q && ![e.filename, e.discipline, e.chapter, e.school_year, e.school_stage].join(' ').toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  document.getElementById('countBadge').textContent = `${filtered.length} arquivo${filtered.length !== 1 ? 's' : ''}`;
+
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+      <div class="empty-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:.4"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
+      <div class="empty-title">Nenhum arquivo encontrado</div>
+      <div class="empty-sub">Exporte um PDF no editor de Autoria para ele aparecer aqui.</div>
+    </div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(e => {
+    const date = new Date(e.created_at).toLocaleDateString('pt-BR', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+    const sizeMB = e.file_size_bytes ? (e.file_size_bytes / 1048576).toFixed(1) + ' MB' : '';
+    return `<div class="lib-card">
+      <div class="card-thumb">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+        <div class="card-version">v${e.version}</div>
+      </div>
+      <div class="card-body">
+        <div class="card-name">${escHtml(e.filename)}</div>
+        <div class="card-meta">
+          ${e.school_stage ? `<span class="meta-chip chip-stage">${escHtml(e.school_stage)}</span>` : ''}
+          ${e.school_year  ? `<span class="meta-chip chip-year">${escHtml(e.school_year)}</span>` : ''}
+          ${e.discipline   ? `<span class="meta-chip chip-disc">${escHtml(e.discipline)}</span>` : ''}
+          ${e.chapter      ? `<span class="meta-chip chip-disc">${escHtml(e.chapter)}</span>` : ''}
+        </div>
+        <div class="card-date">${date}${sizeMB ? ' · ' + sizeMB : ''}</div>
+      </div>
+      <div class="card-actions">
+        <a class="btn-dl" href="${escHtml(e.url)}" download="${escHtml(e.filename)}" target="_blank">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download
+        </a>
+        <button class="btn-del" onclick="deleteExport('${e.id}')" title="Excluir">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+        </button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function escHtml(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+async function deleteExport(id) {
+  if (!confirm('Excluir esta exportação permanentemente?')) return;
+  try {
+    await apiReq('DELETE', '/api/library/' + id);
+    _exports = _exports.filter(e => e.id !== id);
+    renderList();
+    toast('Exportação excluída.');
+  } catch(err) {
+    toast('Erro ao excluir: ' + err.message);
+  }
+}
+
+// ---- Boot ----
+(async function boot() {
+  if (!_token) {
+    const refreshed = await tryRefresh();
+    if (!refreshed) { showAuth(); return; }
+  }
+  try {
+    try {
+      const payload = JSON.parse(atob(_token.split('.')[1]));
+      document.getElementById('userLabel').textContent = (payload.email || '').split('@')[0];
+    } catch {}
+    hideAuth();
+    await loadLibrary();
+  } catch {
+    showAuth();
+  }
+})();
+</script>
+</body>
+</html>
